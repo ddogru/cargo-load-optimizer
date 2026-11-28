@@ -76,14 +76,28 @@ class VehicleState:
         walk (load on top). `support_ratio` overrides the vehicle-wide value for this check
         (used for grouped soft parcels, which need a fully supported base).
         """
-        ratio = self.support_ratio if support_ratio is None else support_ratio
         sz = np.asarray(size, dtype=float)
+        in_bounds = np.all(points + sz <= self.dims + TOL, axis=1) & np.all(points >= -TOL, axis=1)
+        if self.n == 0:
+            return in_bounds & (points[:, 2] <= TOL), np.zeros((len(points), 0))
+        # Speed-up: the E×n matrices below are the expensive part, so build them only for
+        # points that pass the cheap bounds test, then scatter the results back.
+        sel = np.flatnonzero(in_bounds)
+        mask = np.zeros(len(points), dtype=bool)
+        area = np.zeros((len(points), self.n))
+        if len(sel):
+            mask[sel], area[sel] = self._geometry(points[sel], sz, support_ratio)
+        return mask, area
+
+    def _geometry(
+        self, points: np.ndarray, sz: np.ndarray, support_ratio: float | None
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Overlap, support, soft and touch-below checks for in-bounds points."""
+        ratio = self.support_ratio if support_ratio is None else support_ratio
         lo = points
         hi = points + sz
-        mask = np.all(hi <= self.dims + TOL, axis=1) & np.all(lo >= -TOL, axis=1)
+        mask = np.ones(len(points), dtype=bool)
         n = self.n
-        if n == 0:
-            return mask & (points[:, 2] <= TOL), np.zeros((len(points), 0))
 
         plo, phi = self.lo[:n], self.hi[:n]
         # overlap length per axis, shape (E, n, 3)
@@ -202,6 +216,7 @@ class VehicleState:
         *,
         support_ratio: float | None = None,
         load_check=None,
+        orientations: list[tuple[bool, float, float]] | None = None,
     ) -> Candidate | None:
         """Feasible candidate with the lexicographically smallest key; None if none fits.
 
@@ -210,12 +225,12 @@ class VehicleState:
         so the expensive graph walk runs for as few positions as possible.
         `load_check(candidate) -> bool` replaces the default load-on-top check (used when
         one "cargo" is really a group of parcels whose weights must be pushed down
-        individually).
+        individually). `orientations` restricts the orientations tried (default: all).
         """
         if not self.payload_ok(cargo) or len(points) == 0:
             return None
         rows = []  # (keys, point index, rotated, length, width, area matrix)
-        for rotated, length, width in self.orientations(cargo):
+        for rotated, length, width in orientations or self.orientations(cargo):
             size = (length, width, cargo.height)
             mask, area = self.feasible_mask(points, size, support_ratio)
             idx = np.flatnonzero(mask)

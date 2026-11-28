@@ -153,6 +153,7 @@ def _ep_fill(
     items: Sequence[Cargo | SoftGroup],
     points: dict[tuple[float, float, float], None],
     result: PackResult,
+    orient_pref: dict[str, bool] | None = None,
 ) -> None:
     """Place `items` one by one at their best extreme point (see `pack_extreme_points`)."""
     for item in items:
@@ -195,7 +196,16 @@ def _ep_fill(
                 result.placements.append(state.place(m.cargo, mc))
             anchor = Placement.of(c, cand.x, cand.y, cand.z)
         else:
-            cand = state.best_candidate(c, np.array(list(points)), key)
+            pts = np.array(list(points))
+            cand = None
+            pref = orient_pref.get(c.id) if orient_pref else None
+            if pref is not None:
+                # Metaheuristic gene asks for one orientation; fall back to any if it fails.
+                first = [o for o in state.orientations(c) if o[0] == pref]
+                if first:
+                    cand = state.best_candidate(c, pts, key, orientations=first)
+            if cand is None:
+                cand = state.best_candidate(c, pts, key)
             if cand is None:
                 result.unplaced.append(c)
                 continue
@@ -214,6 +224,7 @@ def pack_extreme_points(
     support_ratio: float = 0.8,
     order: str | None = "lifo",
     soft_strategy: str = "individual",
+    orient_pref: dict[str, bool] | None = None,
 ) -> PackResult:
     """LIFO-aware Extreme Points heuristic for one vehicle.
 
@@ -228,6 +239,8 @@ def pack_extreme_points(
       4. y – left to right, for determinism.
 
     soft_strategy: "individual" (A), "zone" (B) or "virtual" (C), see `packing.soft`.
+    orient_pref: optional {cargo id: rotated?} preference set by a metaheuristic; parcels
+    not listed (or None) let the merit function choose the orientation.
     """
     if soft_strategy not in SOFT_STRATEGIES:
         raise ValueError(f"unknown soft_strategy {soft_strategy!r}; choose from {SOFT_STRATEGIES}")
@@ -240,23 +253,25 @@ def pack_extreme_points(
     rigid = [c for c in seq if c.kind is not CargoKind.SOFT]
 
     if soft_strategy == "individual" or not softs:
-        _ep_fill(state, seq, points, result)
+        _ep_fill(state, seq, points, result, orient_pref)
     elif soft_strategy == "zone":
         # Phase 1: rigid boxes may only use the lower part of the vehicle ...
         fitting = [c.height for c in softs if c.height <= vehicle.height]
         h_zone = min(max(fitting, default=0.0), vehicle.height / 2)
         state.dims[2] = vehicle.height - h_zone
-        _ep_fill(state, rigid, points, result)
+        _ep_fill(state, rigid, points, result, orient_pref)
         # ... phase 2: bags go into the reserved top layer (and anywhere else still free).
         state.dims[2] = vehicle.height
         retry = result.unplaced  # rigid boxes that did not fit below the zone
         result.unplaced = []
-        _ep_fill(state, lifo_order(softs) if order == "lifo" else softs, points, result)
-        _ep_fill(state, retry, points, result)
+        _ep_fill(
+            state, lifo_order(softs) if order == "lifo" else softs, points, result, orient_pref
+        )
+        _ep_fill(state, retry, points, result, orient_pref)
     else:  # virtual
         groups = build_virtual_groups(softs, vehicle.width)
         by_id = {g.cargo.id: g for g in groups}
         virtual = [g.cargo for g in groups]
         merged = lifo_order(rigid + virtual) if order == "lifo" else rigid + virtual
-        _ep_fill(state, [by_id.get(c.id, c) for c in merged], points, result)
+        _ep_fill(state, [by_id.get(c.id, c) for c in merged], points, result, orient_pref)
     return result

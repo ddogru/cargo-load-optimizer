@@ -154,7 +154,7 @@ def cheapest_fleets(
 # ---------------------------------------------------------------------- feedback loop
 
 
-def _shapes_fit(fleet: Fleet, cargos: Sequence[Cargo]) -> bool:
+def shapes_fit(fleet: Fleet, cargos: Sequence[Cargo]) -> bool:
     """Feasibility cut: every parcel must fit alone in at least one vehicle of the fleet.
 
     A fleet that fails this cannot load everything whatever the packer does, so it is
@@ -251,7 +251,7 @@ def select_fleet_and_pack(
             # Demand exceeds the whole fleet: send everything we have.
             candidates = [Fleet(tuple(types), tuple(v.available or 0 for v in types))]
         fleet = next(
-            (f for f in candidates if f.counts not in tried and _shapes_fit(f, loadable)), None
+            (f for f in candidates if f.counts not in tried and shapes_fit(f, loadable)), None
         )
         if fleet is None:
             break
