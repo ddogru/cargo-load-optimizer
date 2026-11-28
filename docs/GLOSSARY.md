@@ -24,3 +24,7 @@ first time a term appears.
 | **Optimality gap** | How far a solution is from the best possible: `(heuristic − optimal) / optimal`. |
 | **KPI** | Key performance indicator, e.g. volume utilisation, number of vehicles, cost, rehandling count. |
 | **Seed** | Starting number for the random generator; the same seed reproduces the same data and runs. |
+| **Validator** | Independent module that checks every hard constraint of a plan and lists all violations; the algorithms are judged by it. |
+| **Load on top** | Weight resting on a parcel's top face, including weight passed down through parcels stacked higher up. |
+| **Monetised objective** | Objective in which every term is converted to money (TL), so the weights have a real-world meaning. |
+| **JSON Schema** | Machine-readable description of a JSON file's structure; lets other programs validate input/output without Python. |
