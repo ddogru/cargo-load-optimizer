@@ -28,3 +28,7 @@ first time a term appears.
 | **Load on top** | Weight resting on a parcel's top face, including weight passed down through parcels stacked higher up. |
 | **Monetised objective** | Objective in which every term is converted to money (TL), so the weights have a real-world meaning. |
 | **JSON Schema** | Machine-readable description of a JSON file's structure; lets other programs validate input/output without Python. |
+| **First-fit** | Put each item in the first position (or container) where it fits, without comparing alternatives. Used here as the baseline. |
+| **Projection (of an extreme point)** | Sliding a candidate corner backwards along an axis until it touches a box or a wall, so no gap is left behind it. |
+| **Merit function** | The score a constructive heuristic uses to choose among feasible positions. |
+| **Wall building** | Filling a container in layers across its full width and height before moving further towards the door. |

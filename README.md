@@ -5,9 +5,9 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 1 of 9 — model, validator, KPIs, objective).**
-> No placement algorithm exists yet, so there are no results to report.
-> Results tables will be added once they are actually measured.
+> **Status: work in progress (Phase 2 of 9 — placement heuristics).**
+> The systematic experiment (many instances, seeds, all methods) comes in Phase 7;
+> only a single demo run is shown below.
 
 ## Problem
 
@@ -51,6 +51,22 @@ flowchart LR
     K --> O[Plan JSON / Plotly 3D / Streamlit / API]
 ```
 
+## Demo run (single instance, measured)
+
+`python run_demo.py --n 150 --vehicle V1` – 150 synthetic parcels, 5 stops, seed 42,
+panel vans only:
+
+| method | valid | vehicles | volume util. | rehandling | CoG D | Z (TL) | time |
+|---|---|---|---|---|---|---|---|
+| first_fit (random order) | yes | 3 | 42.1 % | 209 | 0.06 | 8 689 | 0.19 s |
+| extreme_points (LIFO-aware) | yes | 3 | 42.1 % | 15 | 0.10 | 4 815 | 0.29 s |
+
+One instance only – not a general claim. Volume utilisation is over all used vans
+(the last van is partly empty). Interactive 3D views:
+[hand-made example](docs/img/example_plan.html) ·
+[this demo run](docs/img/demo_plan.html) (download and open in a browser; colour = stop,
+thick black outline = fragile, translucent dashed = soft).
+
 ## Installation
 
 Requires Python 3.11+.
@@ -60,7 +76,7 @@ git clone https://github.com/ddogru/cargo-load-optimizer.git
 cd cargo-load-optimizer
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev,viz]"     # viz = optional Plotly 3D views
 ```
 
 ## Usage (current)
@@ -99,6 +115,12 @@ print(evaluate(inst, kpis, load_config()))  # cost / rehandling / CoG / unassign
 JSON Schemas for input and output are in [docs/schemas/](docs/schemas/)
 (regenerate with `python -m cargo_loading.schemas docs/schemas`).
 
+Command-line demo (generate, solve with both methods, validate, print KPIs):
+
+```bash
+python run_demo.py --n 150 --vehicle V1 --html plan.html
+```
+
 Run the checks:
 
 ```bash
@@ -117,6 +139,11 @@ src/cargo_loading/   core package (no UI code)
   kpi.py             KPIs incl. rehandling and centre-of-gravity deviation
   objective.py       objective function (monetised / simple), TOML config
   generator.py       seeded synthetic instance generator
+  packing/           single-vehicle heuristics: first-fit baseline, Extreme Points
+  solver.py          instance -> complete Solution (multi-vehicle wrapper)
+  viz.py             Plotly 3D load plan (optional dependency)
+run_demo.py          command-line demo
+scripts/             helper scripts (README example rendering)
 configs/             objective parameters (default.toml)
 tests/               pytest suite
 docs/                problem definition, algorithms, results, glossary, JSON schemas
@@ -130,6 +157,8 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 | Package | Scope | Why |
 |---|---|---|
 | pydantic | runtime | Validates JSON input/output at the system boundary with clear error messages and exports JSON Schema (API-first). Algorithms keep using plain dataclasses, so there is no validation overhead in inner loops. |
+| numpy | runtime | Vectorised feasibility checks: all candidate positions of a parcel are tested against all placed boxes in one array operation, which makes the heuristics fast enough to be called thousands of times by the metaheuristics. |
+| plotly | optional `[viz]` | Interactive 3D load plans that open in any browser; optional so the core package stays light. |
 | pytest | dev | De-facto standard Python test runner; simple fixtures (`tmp_path`). |
 | ruff | dev | One fast tool for linting, import sorting and formatting (replaces flake8 + isort + black). |
 | hatchling | build | Minimal, standards-based build backend for the `src/` layout. |
@@ -150,7 +179,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 
 - [x] Phase 0 — project skeleton: packaging, CI, tests, docs structure
 - [x] Phase 1 — data model, JSON schemas, validator, KPIs, objective config
-- [ ] Phase 2 — placement: baseline first-fit + LIFO-aware Extreme Points
+- [x] Phase 2 — placement: baseline first-fit + LIFO-aware Extreme Points
 - [ ] Phase 3 — fleet selection with feedback loop; soft-parcel strategies B and C
 - [ ] Phase 4 — metaheuristics (BRKGA, simulated annealing)
 - [ ] Phase 5 — exact CP-SAT model and optimality gap

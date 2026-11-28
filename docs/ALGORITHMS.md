@@ -9,8 +9,8 @@ Contents
 1. [Validator](#1-validator-reference-checker) – implemented (Phase 1)
 2. [KPIs: rehandling and CoG](#2-kpis-rehandling-and-cog) – implemented (Phase 1)
 3. [Objective function](#3-objective-function) – implemented (Phase 1)
-4. Baseline: first-fit placement – Phase 2
-5. LIFO-aware Extreme Points heuristic – Phase 2
+4. [Baseline: first-fit placement](#4-baseline-first-fit-placement) – implemented (Phase 2)
+5. [LIFO-aware Extreme Points heuristic](#5-lifo-aware-extreme-points-heuristic) – implemented (Phase 2)
 6. Fleet selection and repack/upgrade feedback loop – Phase 3
 7. Soft-parcel strategies: (C) virtual enclosing box, (B) reserved zone – Phase 3
 8. Biased random-key genetic algorithm (BRKGA) – Phase 4
@@ -109,3 +109,91 @@ trade-off – e.g. it would accept 30 rehandlings to save 1 TL.
 
 **Limitations.** α and β are assumptions, not measured operator data; the sensitivity
 analysis in Phase 7 shows how results change when they vary.
+
+## Shared building block: incremental feasibility state
+
+`cargo_loading.packing.VehicleState` answers "can this parcel go here?" for one vehicle
+while it is being filled. It enforces the same hard constraints as the validator, but:
+
+- **vectorised:** all candidate positions of a parcel are checked against all placed boxes
+  in one numpy operation (an E × n matrix of overlaps and contact areas);
+- **incremental:** the weight resting on each box is stored, and placing a parcel only
+  pushes its own weight down the support graph (the load model is linear, so adding
+  weight never changes how earlier weight was split).
+
+One extra rule keeps the bookkeeping exact: a parcel may not be slid *under* an already
+placed box so that its top touches that box (that would change the supporters of a box
+that is already placed). This forbids only rare positions.
+
+The validator is not built on this class, on purpose – it stays the independent judge.
+During development it caught exactly this "slid under" case (3 load-on-top and 1
+soft-parcel violations in 30 test runs) before the rule above was added.
+
+## 4. Baseline: first-fit placement
+
+`pack_first_fit(vehicle, cargos)`; `solve(instance, "first_fit", seed=...)`
+
+**Idea.** The simplest reasonable packer, used as a yardstick: no knowledge of stops,
+no scoring.
+
+**Steps.**
+1. Shuffle the parcels with the given seed (random order).
+2. Candidate points start at the cab-left-floor corner `(0, 0, 0)`; every placed box adds
+   its three outer corners `(x+l, y, z)`, `(x, y+w, z)`, `(x, y, z+h)`.
+3. For each parcel, try both orientations at all candidate points and take the first
+   feasible one in order of smallest `x`, then `z`, then `y` (deep, low, left).
+4. Parcels that fit nowhere go to the next vehicle.
+
+**Why.** A first-fit rule is the standard lower bar in the packing literature; any
+"smart" method must beat it to be worth its complexity.
+
+**Complexity.** O(n · E · n) per vehicle with E ≤ 3n candidate points, vectorised.
+
+**Limitations.** Unaware of LIFO, so rehandling is high; corner points without
+projection leave gaps.
+
+## 5. LIFO-aware Extreme Points heuristic
+
+`pack_extreme_points(vehicle, cargos)`; `solve(instance, "extreme_points")`
+
+**Idea.** *Extreme Points* (Crainic, Perboli & Tadei, 2008): after a box is placed, the
+interesting positions for the next boxes are its outer corners **projected** back onto
+the nearest box or wall (e.g. the corner on top of a box is slid back towards the cab
+until it touches something). Combined with a loading order and a scoring rule that
+respect the delivery sequence.
+
+**Steps.**
+1. *Loading order* (`lifo_order`): last stop first (it belongs deepest, at the cab);
+   within a stop rigid before soft (soft parcels must end on top), robust before
+   fragile, then larger base area and taller first.
+2. Start with the single extreme point `(0, 0, 0)`.
+3. For the next parcel, check every extreme point × allowed orientation for feasibility
+   (vectorised) and score the feasible ones lexicographically:
+   1. number of **blocking relations** the parcel would create with already placed boxes
+      (same rule as the rehandling KPI, direct relations only),
+   2. `x + length` – build compact "walls" from the cab towards the door, so each stop
+      forms a slab and the door side stays free for earlier stops,
+   3. `z` – lower is more stable and lowers the centre of gravity,
+   4. `y` – deterministic tie-break.
+4. Place the parcel at the best point whose load-on-top check also passes, remove that
+   point, add the 3 new corners and their 6 projections.
+5. Parcels that fit nowhere go to the next vehicle.
+
+**Why this method.** EP is a well-studied constructive heuristic for 3D packing that is
+both fast and dense, and it is the usual *decoder* inside metaheuristics (Phase 4 will
+search over the order and orientations and let EP build the plan). Putting the
+blocking count first in the score turns LIFO from an afterthought into the main goal.
+
+**Complexity.** Up to ~9 new points per placed box, so E = O(n); each parcel costs
+O(E · n) vectorised work, O(n² · E) = O(n³) elementary operations per vehicle in the
+worst case. Measured: 150 parcels ≈ 0.3 s, 250 parcels ≈ 2 s on a laptop (see
+`run_demo.py`).
+
+**Limitations.**
+- Greedy: a decision is never revisited, so the result depends strongly on the order.
+- The blocking score counts direct relations only; transitive blocking is measured by the
+  KPI afterwards.
+- When the only feasible spot blocks an earlier-stop parcel, it is still taken (a
+  rehandling costs 20 TL, a new vehicle 1500 TL or more).
+- In the Phase 2 solver all vehicles are of one type and are filled one after another,
+  so later stops end up in the first vehicle; fleet choice comes in Phase 3.
