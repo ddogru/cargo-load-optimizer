@@ -31,3 +31,6 @@ htmlcov/
 results/raw/
 *.log
 data/benchmarks/raw/
+
+# Local Claude Code settings
+.claude/

@@ -21,9 +21,13 @@ classifiers = [
 # documented in README.md ("Dependencies").
 dependencies = [
     "pydantic>=2.6",  # validated JSON input/output schemas (API-first), JSON Schema export
+    "numpy>=1.26",    # vectorised feasibility checks in the placement heuristics
 ]
 
 [project.optional-dependencies]
+viz = [
+    "plotly>=5.20",   # interactive 3D load plans (HTML), optional: the core does not need it
+]
 dev = [
     "pytest>=8.0",  # test runner
     "ruff>=0.6",    # linter + formatter (replaces flake8/isort/black in one tool)
