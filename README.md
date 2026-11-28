@@ -5,7 +5,7 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 4 of 9 — metaheuristics BRKGA and simulated annealing).**
+> **Status: work in progress (Phase 5 of 9 — exact CP-SAT model and optimality gap).**
 > The systematic experiment (many instances, seeds, all methods) comes in Phase 7;
 > only a single demo run is shown below.
 
@@ -36,7 +36,7 @@ See [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md) for the full defini
 | Validator | Independent checker for every hard constraint; all tests rely on it |
 | Placement | Baseline first-fit + LIFO-aware Extreme Points heuristic (implemented) |
 | Optimisation | Biased random-key genetic algorithm and simulated annealing over packing order/orientation, incl. trying cheaper fleets (implemented, first comparison in [ALGORITHMS.md §10](docs/ALGORITHMS.md#10-simulated-annealing-sa)) |
-| Exact | OR-Tools CP-SAT model for small instances, to report the optimality gap |
+| Exact | OR-Tools CP-SAT model for small instances, to report the optimality gap (implemented, results in [docs/RESULTS.md](docs/RESULTS.md)) |
 | Fleet | Minimum-cost vehicle set from volume/weight bounds, with a repack-and-upgrade feedback loop (implemented) |
 | Soft parcels | (A) individual vs (B) reserved zone vs (C) virtual enclosing box (implemented, first comparison in [ALGORITHMS.md §7](docs/ALGORITHMS.md#7-soft-parcel-strategies)) |
 
@@ -68,6 +68,14 @@ general claim; Phase 7 runs the systematic experiment. Interactive 3D views:
 [this demo run](docs/img/demo_plan.html) (download and open in a browser; colour = stop,
 thick black outline = fragile, translucent dashed = soft).
 
+## Optimality gap (small instances, measured)
+
+On 6–8 parcel instances CP-SAT proves the optimum. When the parcels fit easily, all
+methods choose the right vehicle and lose only 3–6 % on centre of gravity. On *tight*
+instances the greedy heuristic needed a second vehicle on 5 of 6 instances where one was
+provably enough; BRKGA / SA (100 evaluations) recovered the single vehicle on 3 / 2 of
+them. Details and the full table: [docs/RESULTS.md](docs/RESULTS.md).
+
 ## Installation
 
 Requires Python 3.11+.
@@ -77,7 +85,7 @@ git clone https://github.com/ddogru/cargo-load-optimizer.git
 cd cargo-load-optimizer
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,viz]"     # viz = optional Plotly 3D views
+pip install -e ".[dev,viz,exact]"   # viz = Plotly 3D views, exact = OR-Tools CP-SAT
 ```
 
 ## Usage (current)
@@ -146,10 +154,12 @@ src/cargo_loading/   core package (no UI code)
                      soft-parcel strategies
   fleet.py           minimum-cost fleet enumeration + feedback loop
   meta/              random-key decoder, BRKGA, simulated annealing, fleet downsizing
+  exact.py           CP-SAT model for small instances, linear objective, gap
   solver.py          instance -> complete Solution
   viz.py             Plotly 3D load plan (optional dependency)
 run_demo.py          command-line demo
-scripts/             helper scripts (README example rendering)
+scripts/             helper scripts (README example, optimality-gap experiment)
+results/             measured experiment outputs (CSV + Markdown tables)
 configs/             objective parameters (default.toml)
 tests/               pytest suite
 docs/                problem definition, algorithms, results, glossary, JSON schemas
@@ -164,6 +174,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 |---|---|---|
 | pydantic | runtime | Validates JSON input/output at the system boundary with clear error messages and exports JSON Schema (API-first). Algorithms keep using plain dataclasses, so there is no validation overhead in inner loops. |
 | numpy | runtime | Vectorised feasibility checks: all candidate positions of a parcel are tested against all placed boxes in one array operation, which makes the heuristics fast enough to be called thousands of times by the metaheuristics. |
+| ortools | optional `[exact]` | Google's CP-SAT solver: free, strong on scheduling/packing-type models with Boolean disjunctions, and proves optimality on small instances. Optional because only the gap experiment needs it. |
 | plotly | optional `[viz]` | Interactive 3D load plans that open in any browser; optional so the core package stays light. |
 | pytest | dev | De-facto standard Python test runner; simple fixtures (`tmp_path`). |
 | ruff | dev | One fast tool for linting, import sorting and formatting (replaces flake8 + isort + black). |
@@ -188,7 +199,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - [x] Phase 2 — placement: baseline first-fit + LIFO-aware Extreme Points
 - [x] Phase 3 — fleet selection with feedback loop; soft-parcel strategies B and C
 - [x] Phase 4 — metaheuristics (BRKGA, simulated annealing)
-- [ ] Phase 5 — exact CP-SAT model and optimality gap
+- [x] Phase 5 — exact CP-SAT model and optimality gap
 - [ ] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
 - [ ] Phase 7 — reproducible experiments, results tables and plots
 - [ ] Phase 8 — Plotly 3D view and Streamlit demo

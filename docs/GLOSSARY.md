@@ -43,3 +43,6 @@ first time a term appears.
 | **Neighbourhood move** | A small change to a solution (e.g. swap two parcels in the loading order) used by local search such as SA. |
 | **Temperature (SA)** | Controls how often SA accepts a worse solution; high at the start (exploration), low at the end (refinement). |
 | **Evaluation budget** | The number of decoder calls a search may make; used instead of seconds so results are reproducible on any machine. |
+| **Reified constraint** | A constraint linked to a Boolean variable that is true exactly when the constraint holds (e.g. b ⇔ x_i + l_i ≤ x_j); lets a solver reason about "which side" of each other two boxes are. |
+| **Solver bound** | A value the solver has proven no solution can beat; when it equals the best solution found, that solution is proven optimal. |
+| **Tight instance** | An instance where the parcels take a large share of the vehicle volume, so packing quality decides how many vehicles are needed. |

@@ -16,7 +16,7 @@ Contents
 8. [Metaheuristics: shared decoder and fleet downsizing](#8-metaheuristics-shared-decoder-and-fleet-downsizing) – implemented (Phase 4)
 9. [Biased random-key genetic algorithm (BRKGA)](#9-biased-random-key-genetic-algorithm-brkga) – implemented (Phase 4)
 10. [Simulated annealing (SA)](#10-simulated-annealing-sa) – implemented (Phase 4)
-11. Exact CP-SAT model for small instances – Phase 5
+11. [Exact CP-SAT model and optimality gap](#11-exact-cp-sat-model-and-optimality-gap) – implemented (Phase 5)
 
 ---
 
@@ -302,11 +302,14 @@ a stop, or a different orientation, often packs tighter, balances the load bette
 frees a whole vehicle. A **metaheuristic** searches over those choices and uses the
 heuristic as a *decoder* that turns each choice into a full, valid plan.
 
-**Representation (random keys).** Two numbers in [0, 1) per parcel:
+**Representation (random keys).** Two numbers in [0, 1) per parcel, plus one global gene:
 - *order key* – parcels are loaded in order of (stop descending, key); the stop part keeps
   the LIFO structure, the key only reorders parcels **within** a stop;
 - *orientation key* – < 1/3: let the merit function choose; < 2/3: prefer unrotated;
-  otherwise prefer rotated (falls back if the preferred orientation fits nowhere).
+  otherwise prefer rotated (falls back if the preferred orientation fits nowhere);
+- *stop-mixing gene* g (added in Phase 5, see §11) – parcels are sorted by
+  `−stop + μ·key` with `μ = num_stops · g²`: g = 0 keeps the strict stop order, larger g
+  lets a parcel be loaded ahead of other stops when that packs better.
 
 Any vector decodes to a plan that satisfies every hard constraint (the packer enforces
 them), so the search never needs a repair step. The decoder packs a **fixed list of
@@ -405,3 +408,93 @@ valid and complete. Z in TL (lower is better), time in seconds:
 
 Six instances are not a benchmark; Phase 7 repeats this with more instances, seeds and
 budgets, plus convergence curves.
+
+## 11. Exact CP-SAT model and optimality gap
+
+`cargo_loading.exact.solve_exact(instance, time_limit=60)`; experiment:
+`python scripts/gap_experiment.py`.
+
+**Why.** A heuristic's result means little without knowing how far from the best possible
+it is. For small instances an exact solver can *prove* the optimum, and the **optimality
+gap** `(Z_heuristic − Z_opt) / Z_opt` measures the heuristic's quality.
+
+**Scope (deliberately narrow so that optimality can be proven).** One vehicle; vehicle
+types are tried from cheapest to most expensive and the first one that can carry
+everything is the cost-optimal single-vehicle choice. Integer coordinates (cm). Instances
+of 6–8 parcels solve in well under a minute.
+
+**Model (CP-SAT, constraint programming with a SAT engine).**
+- Variables: position x, y, z and a rotation Boolean per parcel.
+- For every pair of parcels, six *reified* Booleans ("i is left of j" ⇔ x_i + l_i ≤ x_j,
+  and similarly behind/below in both directions); non-overlap = at least one is true.
+- Support: "j stands on i" ⇔ footprints overlap ∧ z_j = z_i + h_i; the contact area is the
+  product of the x- and y-overlap; the areas must cover ≥ 80 % of j's base unless j is on
+  the floor. Nothing stands on a soft parcel. Payload ≤ max.
+- Load on top (**conservative**): the total weight of all parcels above parcel i whose
+  footprint overlaps i's ≤ `max_load_on_top_i`. The validator's area-proportional flow
+  cannot be written linearly; this simpler rule covers weight standing over i, and every
+  model solution is re-checked by the independent validator (all were valid).
+
+**Objective.** CP-SAT needs a linear integer objective, so the gap is measured on a
+linear version of Z, applied identically to *every* method:
+
+```
+Z_lin = vehicle cost + α · P + β · D₁
+```
+
+- P = number of direct blocking pairs (later-stop parcel on top of, or between the door
+  and, an earlier-stop parcel). It is 0 exactly when the rehandling KPI is 0.
+- D₁ = (|c_x − L/2| / (L/2) + |c_y − W/2| / (W/2)) / 2 – the L1 version of the CoG
+  deviation (the KPI uses the Euclidean version, which has a square root).
+
+**Experiment** (`scripts/gap_experiment.py`, results in
+[`results/gap.csv`](../results/gap.csv)): 6 and 8 parcels × seeds 0–4, 3 stops, CP-SAT
+limit 60 s, BRKGA/SA with 100 evaluations.
+- *roomy*: default generator and fleet – the parcels always fit one panel van.
+- *tight*: the only vehicle is a scaled-down van ("mini", 1 000 TL) whose volume is the
+  parcel volume ÷ 0.6. 4 of 10 tight instances cannot be packed into one mini at all
+  (CP-SAT proves INFEASIBLE) and are outside the single-vehicle scope.
+
+| family | instances (optimal) | method | mean gap | max gap | gap = 0 | mean time (s) |
+|---|---|---|---|---|---|---|
+| roomy | 10 (10) | CP-SAT | 0 | 0 | – | 0.59 |
+| roomy | 10 (10) | first_fit | 22.2% | 166.0% | 0/10 | 0.00 |
+| roomy | 10 (10) | extreme_points | 5.0% | 6.2% | 0/10 | 0.00 |
+| roomy | 10 (10) | brkga | 3.6% | 5.5% | 0/10 | 0.11 |
+| roomy | 10 (10) | sa | 3.7% | 4.9% | 0/10 | 0.12 |
+| tight | 10 (6) | CP-SAT | 0 | 0 | – | 0.07 |
+| tight | 10 (6) | first_fit | 106.0% | 112.0% | 0/6 | 0.00 |
+| tight | 10 (6) | extreme_points | 84.0% | 102.8% | 0/6 | 0.00 |
+| tight | 10 (6) | brkga | 34.4% | 100.8% | 0/6 | 0.11 |
+| tight | 10 (6) | sa | 49.8% | 100.8% | 0/6 | 0.12 |
+
+(gap statistics over the instances where CP-SAT proved optimality; time = mean seconds
+per instance.)
+
+**Reading.**
+- *Roomy:* every method used the right vehicle; the 3–6 % gap is centre of gravity only
+  (the optimum balances the load exactly, D₁ = 0). The metaheuristics close about a
+  quarter of the heuristic's gap. One first-fit run needed a second van (the 166 %).
+- *Tight:* the greedy heuristic needed a second vehicle on 5 of 6 instances (≈ 100 % gap)
+  where one vehicle was provably enough. The metaheuristics recovered the single vehicle
+  on 3 (BRKGA) and 2 (SA) of these within 100 evaluations.
+
+**What the gap analysis changed.** The first run (before the stop-mixing gene) gave a mean
+tight gap of 49.5 % for BRKGA and 66.2 % for SA. On tight instance 6/0 *no* strictly
+stop-ordered loading sequence (all 26 244 combinations of within-stop orders and
+orientation preferences were tried) fits one vehicle, but a sequence that loads one
+parcel ahead of its stop does. The decoder could therefore never reach the optimum.
+Adding the stop-mixing gene lowered the mean tight gap to 34.4 % (BRKGA) and 49.8 % (SA);
+instances 6/0 and 6/3 remain unsolved within 100 evaluations.
+
+**Limitations.**
+- Single vehicle only; multi-vehicle exact models grow much faster (assignment × pairs).
+- The conservative load-on-top rule makes the model slightly stricter than the
+  validator, so "optimal" means optimal for the model; a heuristic could in principle
+  find a plan the model forbids (a negative gap). None occurred.
+- CP-SAT runs with 8 parallel workers, so its runtime (not its optimum) varies between
+  runs: in the reported run every instance took 0.01–1.5 s, but in an earlier run of the
+  same instances one took about 70 s, and with a 10 s limit one roomy instance stopped
+  before optimality was proven (FEASIBLE).
+- 6–8 parcels are far from real loads; the gap of the heuristics on large instances is
+  unknown (only lower bounds are available there).
