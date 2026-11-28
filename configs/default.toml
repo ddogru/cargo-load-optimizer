@@ -1,0 +1,26 @@
+# Objective function configuration (see docs/PROBLEM_DEFINITION.md §7).
+# Every monetised term is in TL so the trade-offs are explainable.
+
+[objective]
+# "monetized" (default): Z = cost + alpha*rehandling + beta*D + gamma*unassigned
+# "simple"           : plain weighted sum of raw values, kept as a naive baseline
+mode = "monetized"
+
+# alpha = minutes_per_rehandling * labour_cost_per_minute  (TL per rehandling)
+# Assumption: moving one parcel out of the way and back takes ~2 minutes of a driver;
+# the minute cost covers labour plus the idling vehicle.
+minutes_per_rehandling = 2.0
+labour_cost_per_minute = 10.0
+
+# beta = cog_penalty_ratio * cost of the cheapest vehicle type (TL for D = 1, i.e. CoG in a corner)
+cog_penalty_ratio = 0.10
+
+# gamma = unassigned_penalty_ratio * cost of the most expensive vehicle type (TL per parcel left behind)
+# 1.0 => leaving a parcel is never cheaper than sending one more vehicle.
+unassigned_penalty_ratio = 1.0
+
+[objective.simple]
+w_cost = 1.0
+w_rehandling = 1.0
+w_cog = 1.0
+w_unassigned = 1.0
