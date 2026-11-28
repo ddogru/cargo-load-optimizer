@@ -22,7 +22,8 @@ from .solution import LoadedVehicle, Solution
 
 Packer = Callable[[Vehicle, Sequence[Cargo]], PackResult]
 
-METHODS = ("first_fit", "extreme_points")
+METHODS = ("first_fit", "extreme_points", "brkga", "sa")
+METAHEURISTICS = ("brkga", "sa")
 
 
 def pack_into_vehicles(
@@ -56,6 +57,8 @@ def solve(
     seed: int = 0,
     soft_strategy: str = "individual",
     fill0: float = 1.0,
+    max_evals: int = 300,
+    time_limit: float | None = None,
 ) -> Solution:
     """Solve an instance with one of `METHODS` and return a timed `Solution`.
 
@@ -63,12 +66,27 @@ def solve(
     extreme_points uses its LIFO-aware order. `soft_strategy` (one of `SOFT_STRATEGIES`)
     is passed to extreme_points; first_fit always treats soft parcels individually.
 
+    brkga / sa start from the extreme_points plan and improve it with at most `max_evals`
+    decoder calls (optionally also stopped by `time_limit` seconds), see `meta.search`.
+
     `vehicle_id=None` runs the fleet selection loop starting from the assumed volume
     utilisation `fill0`; its iteration log is stored in `meta["fleet_log"]`. A given
     `vehicle_id` restricts the plan to that one type (Phase 2 behaviour).
     """
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; choose from {METHODS}")
+    if method in METAHEURISTICS:
+        return _solve_meta(
+            instance,
+            method,
+            vehicle_id=vehicle_id,
+            support_ratio=support_ratio,
+            seed=seed,
+            soft_strategy=soft_strategy,
+            fill0=fill0,
+            max_evals=max_evals,
+            time_limit=time_limit,
+        )
     if soft_strategy not in SOFT_STRATEGIES:
         raise ValueError(f"unknown soft_strategy {soft_strategy!r}; choose from {SOFT_STRATEGIES}")
 
@@ -109,3 +127,60 @@ def solve(
         runtime_s=time.perf_counter() - t0,
         meta=meta,
     )
+
+
+def _solve_meta(
+    instance: Instance,
+    method: str,
+    *,
+    vehicle_id: str | None,
+    support_ratio: float,
+    seed: int,
+    soft_strategy: str,
+    fill0: float,
+    max_evals: int,
+    time_limit: float | None,
+) -> Solution:
+    """Greedy start (extreme_points + fleet loop), then metaheuristic improvement."""
+    from .meta.decoder import Decoded, Decoder
+    from .meta.search import improve
+
+    def search(dec: Decoder, sd: int, budget: int, limit: float | None):
+        if method == "brkga":
+            from .meta.brkga import BRKGAParams, brkga
+
+            r = brkga(dec, seed=sd, params=BRKGAParams(max_evals=budget, time_limit=limit))
+        else:
+            from .meta.sa import SAParams, simulated_annealing
+
+            r = simulated_annealing(
+                dec, seed=sd, params=SAParams(max_evals=budget, time_limit=limit)
+            )
+        best: Decoded = r.best
+        return best, r.history
+
+    t0 = time.perf_counter()
+    start = solve(
+        instance,
+        "extreme_points",
+        vehicle_id=vehicle_id,
+        support_ratio=support_ratio,
+        seed=seed,
+        soft_strategy=soft_strategy,
+        fill0=fill0,
+    )
+    improved = improve(
+        instance,
+        start,
+        search,
+        max_evals=max_evals,
+        time_limit=time_limit,
+        seed=seed,
+        downsize_tries=0 if vehicle_id is not None else 2,
+        support_ratio=support_ratio,
+        soft_strategy=soft_strategy,
+    )
+    improved.algorithm = method
+    improved.runtime_s = time.perf_counter() - t0
+    improved.meta = {**start.meta, **improved.meta, "max_evals": max_evals}
+    return improved
