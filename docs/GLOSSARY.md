@@ -37,3 +37,9 @@ first time a term appears.
 | **Fill (factor)** | Assumed achievable share of a vehicle's volume that can be used; 1.0 means "as if parcels were liquid". |
 | **Feasibility cut** | A quick test that rules out options that can never work, before spending time on them. |
 | **Feedback loop** | Try a decision, measure what happened, adjust the next decision (here: fleet → pack → lower fill → next fleet). |
+| **Decoder** | The function that turns a metaheuristic's abstract solution (here a vector of random keys) into a concrete loading plan. |
+| **Random keys** | A solution encoded as numbers in [0, 1); sorting them gives an order. Any vector is valid, so crossover/mutation never create infeasible solutions. |
+| **Elitism** | Always keeping the best solutions found so far in the next generation, so the best result can never get worse. |
+| **Neighbourhood move** | A small change to a solution (e.g. swap two parcels in the loading order) used by local search such as SA. |
+| **Temperature (SA)** | Controls how often SA accepts a worse solution; high at the start (exploration), low at the end (refinement). |
+| **Evaluation budget** | The number of decoder calls a search may make; used instead of seconds so results are reproducible on any machine. |

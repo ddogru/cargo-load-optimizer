@@ -13,9 +13,10 @@ Contents
 5. [LIFO-aware Extreme Points heuristic](#5-lifo-aware-extreme-points-heuristic) – implemented (Phase 2)
 6. [Fleet selection and repack/upgrade feedback loop](#6-fleet-selection-and-feedback-loop) – implemented (Phase 3)
 7. [Soft-parcel strategies](#7-soft-parcel-strategies) – implemented (Phase 3)
-8. Biased random-key genetic algorithm (BRKGA) – Phase 4
-9. Simulated annealing – Phase 4
-10. Exact CP-SAT model for small instances – Phase 5
+8. [Metaheuristics: shared decoder and fleet downsizing](#8-metaheuristics-shared-decoder-and-fleet-downsizing) – implemented (Phase 4)
+9. [Biased random-key genetic algorithm (BRKGA)](#9-biased-random-key-genetic-algorithm-brkga) – implemented (Phase 4)
+10. [Simulated annealing (SA)](#10-simulated-annealing-sa) – implemented (Phase 4)
+11. Exact CP-SAT model for small instances – Phase 5
 
 ---
 
@@ -289,3 +290,118 @@ fully supported footprint and contain empty space, so it needs more vehicles. Th
 row width of one third was picked in a quick check (fewer vans than full or half width).
 This is a small experiment on synthetic data; Phase 7 repeats it with more instances and
 soft ratios.
+
+## 8. Metaheuristics: shared decoder and fleet downsizing
+
+`cargo_loading.meta.decoder`, `cargo_loading.meta.search`; `solve(instance, "brkga" | "sa",
+max_evals=300)`.
+
+**Why a metaheuristic at all.** The Extreme Points heuristic is greedy: the loading order
+is fixed by a sorting rule and a placement is never revisited. A different order within
+a stop, or a different orientation, often packs tighter, balances the load better or
+frees a whole vehicle. A **metaheuristic** searches over those choices and uses the
+heuristic as a *decoder* that turns each choice into a full, valid plan.
+
+**Representation (random keys).** Two numbers in [0, 1) per parcel:
+- *order key* – parcels are loaded in order of (stop descending, key); the stop part keeps
+  the LIFO structure, the key only reorders parcels **within** a stop;
+- *orientation key* – < 1/3: let the merit function choose; < 2/3: prefer unrotated;
+  otherwise prefer rotated (falls back if the preferred orientation fits nowhere).
+
+Any vector decodes to a plan that satisfies every hard constraint (the packer enforces
+them), so the search never needs a repair step. The decoder packs a **fixed list of
+vehicles** largest first; empty vehicles cost nothing and leftover parcels cost γ each,
+so the monetised objective Z directly rewards freeing a vehicle and punishes incomplete
+plans.
+
+A special vector, `heuristic_keys`, reproduces the greedy heuristic exactly (tested).
+Both metaheuristics start from it, so on the same fleet they can never end worse than
+the heuristic.
+
+**Fleet downsizing (`improve`).**
+1. Greedy start: Extreme Points + fleet feedback loop → plan and fleet F0.
+2. 60 % of the evaluation budget: search on F0.
+3. The rest: search on up to two cheaper fleets – the most expensive ones still cheaper
+   than F0 that pass the volume/weight bound and the shape cut. The greedy packer failed
+   on them; a better order sometimes succeeds.
+4. Return the lowest Z over all fleets; every attempt is in `meta["search_log"]`.
+
+**Budget.** Counted in decoder calls (`max_evals`), not seconds, so a result depends only on
+the seed and the budget, never on the machine. A decode costs ≈ 10 ms at 40 parcels and
+≈ 0.3 s at 120–150 parcels, so 200–300 evaluations take seconds for small and about half
+a minute to two minutes for large instances.
+
+## 9. Biased random-key genetic algorithm (BRKGA)
+
+`cargo_loading.meta.brkga.brkga` (Gonçalves & Resende 2011, 2013).
+
+**Steps (one generation).**
+1. Sort the population (30 key vectors) by Z.
+2. *Elite* (best 20 %) is copied unchanged – the best plan can never be lost.
+3. *Mutants* (15 %) are brand-new random vectors – keeps diversity.
+4. *Offspring* (the rest): one parent from the elite, one from the others; each gene comes
+   from the elite parent with probability ρ = 0.7 (the "bias").
+
+The first population contains the heuristic's vector plus random ones.
+
+**Why.** Standard wrapper around Extreme-Points-style decoders for 3D packing; few
+parameters with well-tested defaults; crossover of random keys never produces infeasible
+children.
+
+**Complexity.** One decode per new individual: (pop − elite) decodes per generation,
+i.e. `max_evals` decodes in total.
+
+**Limitations.** With a few hundred evaluations only ~10 generations run, so the GA is
+far from converged on large instances; random mutants are mostly much worse than the
+elite there (the useful work is done by crossover with the elite).
+
+## 10. Simulated annealing (SA)
+
+`cargo_loading.meta.sa.simulated_annealing` (Kirkpatrick, Gelatt & Vecchi 1983).
+
+**Steps.**
+1. Start from the heuristic's vector.
+2. Change it slightly (*neighbourhood move*): swap the order keys of two parcels **of the
+   same stop** (40 %), give one parcel a new order key (30 %), or re-draw the orientation
+   key of a parcel that can actually rotate and is not square (30 %). Moves that cannot
+   change anything (swaps across stops, rotating a square box) are never generated.
+3. Decode; accept an improvement always, a worsening of Δ TL with probability exp(−Δ/T)
+   (Metropolis rule).
+4. Temperature: T₀ is calibrated from 20 sample moves so that an average worsening is
+   accepted with probability 0.5 at the start; T shrinks geometrically every evaluation
+   and reaches 0.1 % of T₀ exactly when the budget is used up.
+5. Return the best plan ever seen.
+
+**Why next to BRKGA.** Same decoder, so directly comparable: BRKGA explores with a
+population, SA spends every evaluation on a neighbour of a good plan – often the better
+use of a small budget.
+
+**Limitations.** One trajectory: a run can stay in one region of the search space; the
+result depends on the seed.
+
+### Measured comparison (Phase 4, small sample)
+
+6 generated instances (default generator, 5 stops), 200 evaluations, seed 0; every plan
+valid and complete. Z in TL (lower is better), time in seconds:
+
+| parcels | seed | EP: Z / veh / rehand. / D | BRKGA: Z / veh / rehand. / D | SA: Z / veh / rehand. / D | time EP / GA / SA |
+|---|---|---|---|---|---|
+| 40 | 1 | 1 539 / 1 / 0 / 0.26 | **1 504** / 1 / 0 / 0.03 | 1 512 / 1 / 0 / 0.08 | 0.0 / 2.4 / 2.4 |
+| 40 | 2 | 2 464 / 1 / 0 / 0.43 | **1 514** / 1 / 0 / 0.09 | 1 537 / 1 / 0 / 0.25 | 0.0 / 2.4 / 2.7 |
+| 80 | 3 | 3 924 / 2 / 0 / 0.16 | 3 914 / 2 / 0 / 0.10 | **3 913** / 2 / 0 / 0.09 | 0.1 / 12.4 / 14.8 |
+| 80 | 4 | 2 427 / 1 / 0 / 0.18 | **2 411** / 1 / 0 / 0.07 | 2 415 / 1 / 0 / 0.10 | 0.1 / 11.4 / 13.1 |
+| 120 | 5 | 4 266 / 2 / 18 / 0.04 | 3 987 / 2 / 4 / 0.05 | **3 913** / 2 / 0 / 0.09 | 0.4 / 32.8 / 34.5 |
+| 120 | 6 | 3 921 / 2 / 0 / 0.14 | 3 914 / 2 / 0 / 0.09 | **3 678** / 2 / 33 / 0.12 | 0.4 / 37.1 / 42.5 |
+
+**Reading.**
+- Both metaheuristics improved on the greedy plan on all six instances; neither is
+  better everywhere (BRKGA best on 3, SA on 3).
+- The large savings come from the **fleet**: on 40/2 BRKGA's downsizing step replaced the
+  light truck (2 400 TL) by a panel van (1 500 TL); on 120/6 SA moved to a cheaper
+  two-vehicle fleet and accepted 33 rehandlings (660 TL), a trade-off the monetised
+  objective explicitly allows.
+- The small savings (10–40 TL) are better centre of gravity and fewer rehandlings.
+- Cost: seconds to tens of seconds versus well under a second for the heuristic.
+
+Six instances are not a benchmark; Phase 7 repeats this with more instances, seeds and
+budgets, plus convergence curves.

@@ -5,7 +5,7 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 3 of 9 — fleet selection, soft-parcel strategies).**
+> **Status: work in progress (Phase 4 of 9 — metaheuristics BRKGA and simulated annealing).**
 > The systematic experiment (many instances, seeds, all methods) comes in Phase 7;
 > only a single demo run is shown below.
 
@@ -35,7 +35,7 @@ See [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md) for the full defini
 |---|---|
 | Validator | Independent checker for every hard constraint; all tests rely on it |
 | Placement | Baseline first-fit + LIFO-aware Extreme Points heuristic (implemented) |
-| Optimisation | Biased random-key genetic algorithm and simulated annealing over packing order/orientation |
+| Optimisation | Biased random-key genetic algorithm and simulated annealing over packing order/orientation, incl. trying cheaper fleets (implemented, first comparison in [ALGORITHMS.md §10](docs/ALGORITHMS.md#10-simulated-annealing-sa)) |
 | Exact | OR-Tools CP-SAT model for small instances, to report the optimality gap |
 | Fleet | Minimum-cost vehicle set from volume/weight bounds, with a repack-and-upgrade feedback loop (implemented) |
 | Soft parcels | (A) individual vs (B) reserved zone vs (C) virtual enclosing box (implemented, first comparison in [ALGORITHMS.md §7](docs/ALGORITHMS.md#7-soft-parcel-strategies)) |
@@ -116,10 +116,12 @@ print(evaluate(inst, kpis, load_config()))  # cost / rehandling / CoG / unassign
 JSON Schemas for input and output are in [docs/schemas/](docs/schemas/)
 (regenerate with `python -m cargo_loading.schemas docs/schemas`).
 
-Command-line demo (generate, solve with both methods, validate, print KPIs):
+Command-line demo (generate, solve, validate, print KPIs; metaheuristics are opt-in
+because they take seconds to minutes):
 
 ```bash
 python run_demo.py --n 150 --vehicle V1 --html plan.html
+python run_demo.py --n 60 --methods extreme_points brkga sa --evals 200
 ```
 
 Run the checks:
@@ -143,6 +145,7 @@ src/cargo_loading/   core package (no UI code)
   packing/           single-vehicle heuristics: first-fit baseline, Extreme Points,
                      soft-parcel strategies
   fleet.py           minimum-cost fleet enumeration + feedback loop
+  meta/              random-key decoder, BRKGA, simulated annealing, fleet downsizing
   solver.py          instance -> complete Solution
   viz.py             Plotly 3D load plan (optional dependency)
 run_demo.py          command-line demo
@@ -184,7 +187,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - [x] Phase 1 — data model, JSON schemas, validator, KPIs, objective config
 - [x] Phase 2 — placement: baseline first-fit + LIFO-aware Extreme Points
 - [x] Phase 3 — fleet selection with feedback loop; soft-parcel strategies B and C
-- [ ] Phase 4 — metaheuristics (BRKGA, simulated annealing)
+- [x] Phase 4 — metaheuristics (BRKGA, simulated annealing)
 - [ ] Phase 5 — exact CP-SAT model and optimality gap
 - [ ] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
 - [ ] Phase 7 — reproducible experiments, results tables and plots
