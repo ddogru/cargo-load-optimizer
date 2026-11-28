@@ -1,0 +1,11 @@
+level,seed,mode,evals,instance,n_parcels,valid,unassigned,vehicles,fleet,cost,volume_util,weight_util,rehandling,cog_dev,z,z_rehandling,z_cog,time_s
+medium,0,simple,100,medium_seed0,150,True,21,1,V2,2400.0,0.303,0.4655,43,0.0826,91472.39,860.0,12.39,39.641
+medium,1,simple,100,medium_seed1,123,True,23,1,V2,2400.0,0.2769,0.3772,12,0.0694,99250.41,240.0,10.41,22.182
+medium,2,simple,100,medium_seed2,143,True,10,2,V1+V1,3000.0,0.3732,0.5305,48,0.1125,45976.88,960.0,16.88,37.248
+medium,3,simple,100,medium_seed3,150,True,25,1,V2,2400.0,0.323,0.4798,24,0.0566,107888.49,480.0,8.49,40.32
+medium,4,simple,100,medium_seed4,150,True,17,1,V2,2400.0,0.3226,0.4524,11,0.038,74025.7,220.0,5.7,41.661
+medium,0,monetized,100,medium_seed0,150,True,0,2,V1+V2,3900.0,0.3183,0.46,19,0.119,4297.85,380.0,17.85,39.493
+medium,1,monetized,100,medium_seed1,123,True,0,2,V1+V2,3900.0,0.3355,0.4002,3,0.1093,3976.39,60.0,16.39,21.596
+medium,2,monetized,100,medium_seed2,143,True,0,2,V1+V2,3900.0,0.33,0.4406,12,0.1047,4155.71,240.0,15.71,32.315
+medium,3,monetized,100,medium_seed3,150,True,0,2,V1+V2,3900.0,0.3242,0.4669,31,0.0912,4533.68,620.0,13.68,34.74
+medium,4,monetized,100,medium_seed4,150,True,0,2,V1+V2,3900.0,0.3237,0.4245,2,0.1777,3966.66,40.0,26.66,36.173
