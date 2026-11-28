@@ -1,7 +1,7 @@
 # Glossary
 
-Short, plain definitions of the terms used in this project. Other documents link here the
-first time a term appears.
+Short, plain definitions of the terms used in this project; the other documents link to
+this page. Costs are in **TL** (Turkish lira) and are illustrative, not real tariffs.
 
 | Term | Meaning |
 |---|---|
@@ -10,7 +10,7 @@ first time a term appears.
 | **Heterogeneous fleet** | Vehicles of different sizes and costs are available (e.g. panel van, light truck, truck). |
 | **Hard constraint** | A rule that must never be broken; a plan that breaks one is invalid. |
 | **Soft constraint** | A rule that may be broken at a price; breaking it adds a penalty to the objective. |
-| **LIFO (last in, first out)** | The parcel loaded last is unloaded first. Here: parcels for earlier stops must be closest to the door. |
+| **LIFO (last in, first out)** | The parcel loaded last is unloaded first: parcels for earlier stops should be closest to the door. In this project LIFO is a *soft* constraint – violations are allowed and cost α TL per rehandling (in much of the literature it is hard). |
 | **Rehandling** | Moving another parcel out of the way in order to unload the current one. Counted as one rehandling per parcel that has to be moved. |
 | **Support ratio** | Share of a parcel's base area that rests on the floor or on parcels directly below it. This project requires at least 80 % by default. |
 | **CoG (centre of gravity)** | Weight-averaged centre of all parcels in a vehicle. A large deviation from the vehicle centre makes driving less stable. |
@@ -49,3 +49,18 @@ first time a term appears.
 | **Benchmark (instance set)** | Published test problems that many studies solve, so methods can be compared on the same data (here Bischoff & Ratcliff 1995, from OR-Library). |
 | **Volume utilisation** | Loaded parcel volume ÷ vehicle (container) volume. |
 | **Difficulty level** | A recipe for generating instances of a certain size and tightness (easy / medium / hard). |
+| **TL** | Turkish lira; the currency unit of all (illustrative) costs here. |
+| **Blocking (relation)** | Parcel j blocks parcel i if j must be moved before i can leave through the door: j lies on top of i, or between i and the door. |
+| **Soft parcel** | A bag or sack: may be placed on other parcels, but nothing may be placed on it. |
+| **Fragile parcel** | A parcel with a low `max_load_on_top`; the flag itself is informational. |
+| **Load model** | The rule the generator uses to set `max_load_on_top`: "weight" (proportional to the parcel's own weight) or "area" (proportional to its base area). |
+| **Constructive heuristic** | Builds a solution step by step (here: places one parcel after another) and never revisits a decision. |
+| **Lexicographic objective** | Compare solutions on the first criterion; only on a tie look at the second, and so on. |
+| **Z, Z_lin** | Z: the monetised objective (TL). Z_lin: its linear version (blocking pairs and L1 CoG deviation) used to measure the optimality gap against CP-SAT. |
+| **Generation, crossover, mutant, offspring** | GA vocabulary: one iteration of the population; mixing two parents' genes; a brand-new random individual; a child created by crossover. |
+| **Metropolis rule** | SA's acceptance rule: a worsening of Δ is accepted with probability exp(−Δ/T). |
+| **Stop-mixing gene** | The decoder's extra gene that lets the loading order leave the strict "last stop first" sequence when that packs better. |
+| **Fleet downsizing** | Trying fleets that are cheaper than the greedy plan's fleet with the metaheuristic, in case a better loading order fits everything into them. |
+| **Solver status** | CP-SAT's verdict: OPTIMAL (proven best), FEASIBLE (a solution, optimality not proven within the time limit), INFEASIBLE (proven impossible), UNKNOWN (no answer in time). |
+| **Roomy / tight instance** | Gap-experiment families: roomy = parcels fit one vehicle easily; tight = parcel volume ≈ 60 % of the single small vehicle. |
+| **OR-Library** | J. E. Beasley's public collection of operations-research test problems, the source of the Bischoff & Ratcliff files. |

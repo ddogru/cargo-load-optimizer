@@ -16,6 +16,11 @@ so that all hard constraints hold and the objective (cost + penalties) is as sma
 possible. Academically this is the route-fixed subproblem of the **3L-CVRP**:
 heterogeneous-fleet 3D bin packing with a **LIFO** / delivery-order constraint.
 
+> **LIFO is a soft constraint here.** In much of the 3L-CVRP literature LIFO is *hard*
+> (a plan that needs any rehandling is infeasible). This project allows it and charges
+> α TL per rehandling instead (§6.1, §7), because in practice a driver can move a parcel
+> – at a cost – and a hard rule would sometimes force an extra vehicle for one parcel.
+
 ## 2. Inputs
 
 **Parcel (`Cargo`)**
@@ -134,12 +139,15 @@ Z = Σ vehicle trip cost  +  α · rehandling  +  β · D  +  γ · (number of u
 - `β` (TL for a fully off-centre load) = `cog_penalty_ratio × cheapest vehicle cost`.
   Default 0.10 → 150 TL with the example fleet. A plan with `D = 0.2` therefore pays 30 TL.
 - `γ` (TL per parcel left behind) = `unassigned_penalty_ratio × most expensive vehicle
-  cost`. Default 1.0: leaving a parcel is never cheaper than sending another truck, so the
-  search always prefers complete plans.
+  cost`. Default **1.1**: leaving a parcel always costs more than sending one more vehicle
+  of any type, so a complete plan wins whenever one is found. (The first default, 1.0,
+  let the two *tie*; on tight instances the search then sometimes returned a plan with a
+  parcel left behind – found in the final documentation review and changed.)
 
 **Simple** – a plain weighted sum of raw values
 `Z = w_cost · cost + w_rh · rehandling + w_cog · D + w_un · unassigned`.
-It is kept as the naive baseline; Phase 7 compares both designs experimentally.
+It is kept as the naive baseline; both designs are compared in
+[RESULTS E5](RESULTS.md#e5--objective-design-simple-vs-monetised).
 
 *Why monetised:* the raw terms have different units (TL, count, dimensionless) and very
 different magnitudes, so the weights of the simple sum have no meaning and must be tuned

@@ -16,7 +16,8 @@ the same data).
 | medium | 35 % | 40–70 | 30–50 | 25–45 | 5–20 |
 | large | 10 % | 70–120 | 50–80 | 40–70 | 20–60 |
 
-Example fleet (**approximate values, not real data**): panel van 300×170×170 cm, 1 000 kg,
+Example fleet (**approximate values, not real data**; the vehicle names in the data and
+plots are Turkish: Panelvan = panel van, Kamyonet = light truck, Kamyon = truck): panel van 300×170×170 cm, 1 000 kg,
 1 500 TL; light truck 420×200×200 cm, 2 000 kg, 2 400 TL; truck 600×240×240 cm, 5 000 kg,
 4 200 TL. 20 % of the parcels may not rotate.
 
@@ -83,7 +84,8 @@ solved by the full solver with fleet selection (seeds 0–2, Extreme Points):
 | hard, weight | 7 600 | 3, 3, 2 | 27.4 % |
 | hard, area | 7 100 | 2, 3, 2 | 29.0 % |
 
-All 18 plans valid and complete. Phase 7 turns this into a systematic sensitivity study.
+All 18 plans valid and complete. The systematic sensitivity study is
+[RESULTS E3](RESULTS.md#e3--sensitivity-extreme-points-medium-level-5-seeds).
 
 ## 3. Literature benchmark: Bischoff & Ratcliff (1995)
 
@@ -114,6 +116,8 @@ Measured (first 10 problems per file, Extreme Points, all plans valid):
 
 Utilisation falls as the box assortment gets more heterogeneous (3 types in BR1, 20 in
 BR7) – the expected pattern for constructive heuristics. Without weights, soft parcels
-and delivery stops, the same heuristic reaches 73–80 % here versus ~30 % on our synthetic
-data, which confirms that the low synthetic figures come from the problem's side
-constraints, not from the packing core.
+and delivery stops, the same packing core reaches 73–80 % of one full container here.
+This is consistent with the ablation in §2 (one light truck: 35.5 % with all side
+constraints, 73 % with them relaxed). Note that the ~30 % *average* utilisation of the
+synthetic plans is not comparable: those parcels often fill only a part of the chosen
+vehicles to begin with (an easy instance is 32–38 % of a panel van's volume).

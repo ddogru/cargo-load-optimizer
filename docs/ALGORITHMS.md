@@ -106,10 +106,12 @@ means the optimiser never "saves money" by leaving a parcel behind.
 **Alternatives considered.**
 *Lexicographic* (first minimise cost, then rehandling, then CoG): simple, but forbids any
 trade-off – e.g. it would accept 30 rehandlings to save 1 TL.
-*Simple weighted sum* of raw values: kept as the `simple` mode and compared in Phase 7.
+*Simple weighted sum* of raw values: kept as the `simple` mode and compared in
+[RESULTS E5](RESULTS.md#e5--objective-design-simple-vs-monetised).
 
-**Limitations.** α and β are assumptions, not measured operator data; the sensitivity
-analysis in Phase 7 shows how results change when they vary.
+**Limitations.** α and β are assumptions, not measured operator data.
+[RESULTS E3b](RESULTS.md#e3b--price-of-a-rehandling-α) measures how the plans change when α
+varies; β was not varied.
 
 ## Shared building block: incremental feasibility state
 
@@ -128,7 +130,8 @@ that is already placed). This forbids only rare positions.
 
 The validator is not built on this class, on purpose – it stays the independent judge.
 During development it caught exactly this "slid under" case (3 load-on-top and 1
-soft-parcel violations in 30 test runs) before the rule above was added.
+soft-parcel violations in 30 test runs – a development check, not a script in
+`results/`) before the rule above was added.
 
 ## 4. Baseline: first-fit placement
 
@@ -181,14 +184,15 @@ respect the delivery sequence.
 5. Parcels that fit nowhere go to the next vehicle.
 
 **Why this method.** EP is a well-studied constructive heuristic for 3D packing that is
-both fast and dense, and it is the usual *decoder* inside metaheuristics (Phase 4 will
-search over the order and orientations and let EP build the plan). Putting the
+both fast and dense, and it is the usual *decoder* inside metaheuristics (§8–10 search
+over the order and orientations and let EP build the plan). Putting the
 blocking count first in the score turns LIFO from an afterthought into the main goal.
 
 **Complexity.** Up to ~9 new points per placed box, so E = O(n); each parcel costs
 O(E · n) vectorised work, O(n² · E) = O(n³) elementary operations per vehicle in the
-worst case. Measured: 150 parcels ≈ 0.3 s, 250 parcels ≈ 2 s on a laptop (see
-`run_demo.py`).
+worst case. Measured per packing pass (one vehicle type, `run_demo.py --vehicle V1`):
+150 parcels ≈ 0.2–0.3 s, 250 parcels ≈ 2 s on a laptop. A full `solve` with fleet
+selection runs several passes (≈ 1 s at 150 parcels, ≈ 4 s on the hard level).
 
 **Limitations.**
 - Greedy: a decision is never revisited, so the result depends strongly on the order.
@@ -236,7 +240,9 @@ fleet try 3: fill=0.29 {'V1': 1, 'V3': 1} cost=5700 loaded=100% OK
 worked; the measured fill makes the next guess realistic after one failure, so it
 converges in a few attempts (2.2 on average for Extreme Points over 30 generated
 instances with 60–150 parcels). On those 30 instances the selected fleet was never more
-expensive than "largest vehicle type only", and strictly cheaper on 28.
+expensive than "largest vehicle type only", and strictly cheaper on 28 (development
+check with `generate_instance(n, seed)` for n ∈ {60, 100, 150}, seeds 0–9; not a script
+in `results/`).
 
 **Alternatives considered.**
 - *Integer program* for the fleet: solves the same enumeration, but needs a solver for
@@ -274,7 +280,8 @@ lost. Three strategies:
   replaced by the real bags. The load of each bag is pushed down individually, so the
   load-on-top rule stays exact.
 
-**Measured comparison** (8 seeds, 150 parcels, 30 % soft, 5 stops, fleet selection on,
+**Measured comparison** (Phase 3; `generate_instance(150, 5, soft_ratio=0.3, seed=s)` for
+s = 0–7, `solve(inst, "extreme_points", soft_strategy=...)` with fleet selection;
 averages per instance; all 24 plans valid and complete):
 
 | strategy | trip cost (TL) | rehandling | objective Z (TL) | time (s) |
@@ -288,8 +295,9 @@ layer wherever stacks do not reach it and puts bags of later stops on top of ear
 stops' boxes (more rehandling). (C) gives the fewest rehandlings, but its rows need a
 fully supported footprint and contain empty space, so it needs more vehicles. The
 row width of one third was picked in a quick check (fewer vans than full or half width).
-This is a small experiment on synthetic data; Phase 7 repeats it with more instances and
-soft ratios.
+This is a small experiment on synthetic data; [RESULTS E4](RESULTS.md#e4--soft-parcel-strategies-extreme-points-medium-level-5-seeds)
+repeats it on the medium level at three soft shares, with partly different conclusions
+(see there).
 
 ## 8. Metaheuristics: shared decoder and fleet downsizing
 
@@ -318,8 +326,8 @@ so the monetised objective Z directly rewards freeing a vehicle and punishes inc
 plans.
 
 A special vector, `heuristic_keys`, reproduces the greedy heuristic exactly (tested).
-Both metaheuristics start from it, so on the same fleet they can never end worse than
-the heuristic.
+Both metaheuristics start from it, so on the same fleet and under the same objective they
+can never end worse than the heuristic.
 
 **Fleet downsizing (`improve`).**
 1. Greedy start: Extreme Points + fleet feedback loop → plan and fleet F0.
@@ -330,9 +338,9 @@ the heuristic.
 4. Return the lowest Z over all fleets; every attempt is in `meta["search_log"]`.
 
 **Budget.** Counted in decoder calls (`max_evals`), not seconds, so a result depends only on
-the seed and the budget, never on the machine. A decode costs ≈ 10 ms at 40 parcels and
-≈ 0.3 s at 120–150 parcels, so 200–300 evaluations take seconds for small and about half
-a minute to two minutes for large instances.
+the seed and the budget, never on the machine. A decode costs ≈ 10 ms at 40 parcels,
+≈ 0.3–0.4 s at 120–150 parcels and ≈ 1.4 s on the hard level (217–241 parcels), so 150
+evaluations take seconds (easy), about a minute (medium) and about four minutes (hard).
 
 ## 9. Biased random-key genetic algorithm (BRKGA)
 
@@ -354,9 +362,11 @@ children.
 **Complexity.** One decode per new individual: (pop − elite) decodes per generation,
 i.e. `max_evals` decodes in total.
 
-**Limitations.** With a few hundred evaluations only ~10 generations run, so the GA is
-far from converged on large instances; random mutants are mostly much worse than the
-elite there (the useful work is done by crossover with the elite).
+**Limitations.** The budgets used here are tiny for a GA. The first population alone costs
+30 decodes, then 24 per generation. With 150 evaluations, 90 go to the first fleet
+(≈ 2.5 generations) and each downsizing fleet gets 30 – only its initial population, no
+crossover at all. The GA is therefore far from converged; random mutants are mostly much
+worse than the elite (the useful work is done by crossover with the elite).
 
 ## 10. Simulated annealing (SA)
 
@@ -365,9 +375,10 @@ elite there (the useful work is done by crossover with the elite).
 **Steps.**
 1. Start from the heuristic's vector.
 2. Change it slightly (*neighbourhood move*): swap the order keys of two parcels **of the
-   same stop** (40 %), give one parcel a new order key (30 %), or re-draw the orientation
-   key of a parcel that can actually rotate and is not square (30 %). Moves that cannot
-   change anything (swaps across stops, rotating a square box) are never generated.
+   same stop** (35 %), give one parcel a new order key (30 %), re-draw the orientation key
+   of a parcel that can actually rotate and is not square (25 %), or re-draw the
+   stop-mixing gene g (10 %, see §8). Moves that cannot change anything (rotating a square
+   box) are never generated.
 3. Decode; accept an improvement always, a worsening of Δ TL with probability exp(−Δ/T)
    (Metropolis rule).
 4. Temperature: T₀ is calibrated from 20 sample moves so that an average worsening is
@@ -380,12 +391,16 @@ population, SA spends every evaluation on a neighbour of a good plan – often t
 use of a small budget.
 
 **Limitations.** One trajectory: a run can stay in one region of the search space; the
-result depends on the seed.
+result depends on the seed. The 20 calibration decodes are part of the budget, so with 90
+evaluations on the first fleet only ~70 are actual annealing moves.
 
-### Measured comparison (Phase 4, small sample)
+### Measured comparison (Phase 4, historical)
 
-6 generated instances (default generator, 5 stops), 200 evaluations, seed 0; every plan
-valid and complete. Z in TL (lower is better), time in seconds:
+Measured **before** the Phase 5 decoder change (stop-mixing gene, SA's fourth move), so the
+current code gives slightly different numbers; the up-to-date comparison is
+[RESULTS E1](RESULTS.md#e1--methods-compared-on-the-three-levels). 6 instances from
+`generate_instance(n, seed=<seed column>)` (5 stops), 200 evaluations, algorithm seed 0;
+every plan valid and complete. Z in TL (lower is better), time in seconds:
 
 | parcels | seed | EP: Z / veh / rehand. / D | BRKGA: Z / veh / rehand. / D | SA: Z / veh / rehand. / D | time EP / GA / SA |
 |---|---|---|---|---|---|
@@ -406,8 +421,8 @@ valid and complete. Z in TL (lower is better), time in seconds:
 - The small savings (10–40 TL) are better centre of gravity and fewer rehandlings.
 - Cost: seconds to tens of seconds versus well under a second for the heuristic.
 
-Six instances are not a benchmark; Phase 7 repeats this with more instances, seeds and
-budgets, plus convergence curves.
+Six instances are not a benchmark; see [RESULTS E1/E2](RESULTS.md) for the systematic
+comparison and convergence curves.
 
 ## 11. Exact CP-SAT model and optimality gap
 
@@ -421,7 +436,7 @@ gap** `(Z_heuristic − Z_opt) / Z_opt` measures the heuristic's quality.
 **Scope (deliberately narrow so that optimality can be proven).** One vehicle; vehicle
 types are tried from cheapest to most expensive and the first one that can carry
 everything is the cost-optimal single-vehicle choice. Integer coordinates (cm). Instances
-of 6–8 parcels solve in well under a minute.
+of 6–8 parcels usually solve in well under a minute.
 
 **Model (CP-SAT, constraint programming with a SAT engine).**
 - Variables: position x, y, z and a rotation Boolean per parcel.
@@ -455,37 +470,25 @@ limit 60 s, BRKGA/SA with 100 evaluations.
   parcel volume ÷ 0.6. 4 of 10 tight instances cannot be packed into one mini at all
   (CP-SAT proves INFEASIBLE) and are outside the single-vehicle scope.
 
-| family | instances (optimal) | method | mean gap | max gap | gap = 0 | mean time (s) |
-|---|---|---|---|---|---|---|
-| roomy | 10 (10) | CP-SAT | 0 | 0 | – | 0.59 |
-| roomy | 10 (10) | first_fit | 22.2% | 166.0% | 0/10 | 0.00 |
-| roomy | 10 (10) | extreme_points | 5.0% | 6.2% | 0/10 | 0.00 |
-| roomy | 10 (10) | brkga | 3.6% | 5.5% | 0/10 | 0.11 |
-| roomy | 10 (10) | sa | 3.7% | 4.9% | 0/10 | 0.12 |
-| tight | 10 (6) | CP-SAT | 0 | 0 | – | 0.07 |
-| tight | 10 (6) | first_fit | 106.0% | 112.0% | 0/6 | 0.00 |
-| tight | 10 (6) | extreme_points | 84.0% | 102.8% | 0/6 | 0.00 |
-| tight | 10 (6) | brkga | 34.4% | 100.8% | 0/6 | 0.11 |
-| tight | 10 (6) | sa | 49.8% | 100.8% | 0/6 | 0.12 |
-
-(gap statistics over the instances where CP-SAT proved optimality; time = mean seconds
-per instance.)
-
-**Reading.**
-- *Roomy:* every method used the right vehicle; the 3–6 % gap is centre of gravity only
-  (the optimum balances the load exactly, D₁ = 0). The metaheuristics close about a
-  quarter of the heuristic's gap. One first-fit run needed a second van (the 166 %).
-- *Tight:* the greedy heuristic needed a second vehicle on 5 of 6 instances (≈ 100 % gap)
-  where one vehicle was provably enough. The metaheuristics recovered the single vehicle
-  on 3 (BRKGA) and 2 (SA) of these within 100 evaluations.
+The full table (current run) is in [RESULTS E6](RESULTS.md#e6--optimality-gap-on-small-instances).
+In short:
+- *Roomy:* CP-SAT proved the optimum on 9 of 10 instances. Extreme Points, BRKGA and SA
+  always used the optimal vehicle; their 1–6 % gap is centre of gravity only (the optimum
+  balances the load exactly, D₁ = 0), and the metaheuristics close about a quarter of the
+  heuristic's gap. One first-fit run needed a second van.
+- *Tight:* on the 6 instances where one vehicle is provably enough, the greedy heuristic
+  found that one-vehicle plan once, BRKGA 4 times and SA 3 times (100 evaluations); all
+  other runs used two vehicles (≈ 100 % gap).
 
 **What the gap analysis changed.** The first run (before the stop-mixing gene) gave a mean
 tight gap of 49.5 % for BRKGA and 66.2 % for SA. On tight instance 6/0 *no* strictly
 stop-ordered loading sequence (all 26 244 combinations of within-stop orders and
 orientation preferences were tried) fits one vehicle, but a sequence that loads one
 parcel ahead of its stop does. The decoder could therefore never reach the optimum.
-Adding the stop-mixing gene lowered the mean tight gap to 34.4 % (BRKGA) and 49.8 % (SA);
-instances 6/0 and 6/3 remain unsolved within 100 evaluations.
+Adding the stop-mixing gene lowered the mean tight gap to 34.5 % (BRKGA) and 50.0 % (SA);
+instances 6/0 and 6/3 remain unsolved within 100 evaluations. The final review also
+raised γ from exactly one trip to 1.1 trips (a tie had let the search leave a parcel
+behind instead of using a second vehicle); the figures above are from the rerun.
 
 **Limitations.**
 - Single vehicle only; multi-vehicle exact models grow much faster (assignment × pairs).
@@ -493,8 +496,7 @@ instances 6/0 and 6/3 remain unsolved within 100 evaluations.
   validator, so "optimal" means optimal for the model; a heuristic could in principle
   find a plan the model forbids (a negative gap). None occurred.
 - CP-SAT runs with 8 parallel workers, so its runtime (not its optimum) varies between
-  runs: in the reported run every instance took 0.01–1.5 s, but in an earlier run of the
-  same instances one took about 70 s, and with a 10 s limit one roomy instance stopped
-  before optimality was proven (FEASIBLE).
+  runs: most instances take well under 2 s, but the same roomy instance was proven
+  optimal in ~9 s in one run and not within the 60 s limit in another.
 - 6–8 parcels are far from real loads; the gap of the heuristics on large instances is
   unknown (only lower bounds are available there).

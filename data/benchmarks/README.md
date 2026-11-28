@@ -13,7 +13,7 @@ The raw files are **not committed**. `data/benchmarks/raw/` is git-ignored. Down
 with:
 
 ```bash
-.venv/bin/python scripts/download_benchmarks.py
+python scripts/download_benchmarks.py
 ```
 
 The script skips files that already exist, prints their sizes and exits with a non-zero
@@ -75,7 +75,7 @@ listed height may always be vertical.
 Reproduce with:
 
 ```bash
-.venv/bin/python scripts/download_benchmarks.py --evaluate 10
+python scripts/download_benchmarks.py --evaluate 10
 ```
 
 First 10 problems per file. Utilisation = placed box volume / container volume. Default
@@ -87,7 +87,7 @@ allow_unassigned=True)`.
 
 | File | Problems | Mean util. | Min | Max | Mean time (s) | Placed / total boxes |
 |---|---:|---:|---:|---:|---:|---:|
-| thpack1 (BR1) | 10 | 79.5 % | 64.5 % | 87.4 % | 0.06 | 1013 / 1394 |
+| thpack1 (BR1) | 10 | 79.5 % | 64.5 % | 87.4 % | 0.07 | 1013 / 1394 |
 | thpack2 (BR2) | 10 | 80.3 % | 73.0 % | 84.1 % | 0.07 | 970 / 1401 |
 | thpack3 (BR3) | 10 | 79.7 % | 76.2 % | 88.2 % | 0.08 | 973 / 1354 |
 | thpack4 (BR4) | 10 | 77.6 % | 71.4 % | 83.3 % | 0.08 | 906 / 1322 |
