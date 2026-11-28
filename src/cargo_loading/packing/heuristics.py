@@ -21,7 +21,8 @@ import numpy as np
 from ..geometry import TOL
 from ..models import Cargo, CargoKind, Vehicle
 from ..solution import Placement
-from .state import VehicleState
+from .soft import SOFT_STRATEGIES, SoftGroup, build_virtual_groups
+from .state import Candidate, VehicleState
 
 
 @dataclass
@@ -147,12 +148,72 @@ def _blocking_counts(state: VehicleState, pts: np.ndarray, size, stop: int) -> n
     return blocked_by.sum(axis=1) + blocks.sum(axis=1)
 
 
+def _ep_fill(
+    state: VehicleState,
+    items: Sequence[Cargo | SoftGroup],
+    points: dict[tuple[float, float, float], None],
+    result: PackResult,
+) -> None:
+    """Place `items` one by one at their best extreme point (see `pack_extreme_points`)."""
+    for item in items:
+        c = item.cargo if isinstance(item, SoftGroup) else item
+
+        def key(pts: np.ndarray, size, c: Cargo = c) -> np.ndarray:
+            blocks = _blocking_counts(state, pts, size, c.stop)
+            return np.column_stack([blocks, pts[:, 0] + size[0], pts[:, 2], pts[:, 1]])
+
+        if isinstance(item, SoftGroup):
+            group = item
+
+            def member_loads(cand: Candidate, group: SoftGroup = group):
+                return [
+                    (
+                        m.cargo.weight,
+                        state.contacts(
+                            (cand.x + m.dx, cand.y + m.dy, cand.z),
+                            (m.length, m.width, m.cargo.height),
+                        ),
+                    )
+                    for m in group.members
+                ]
+
+            # Full support for the enclosing box guarantees full support for every bag.
+            cand = state.best_candidate(
+                c,
+                np.array(list(points)),
+                key,
+                support_ratio=1.0,
+                load_check=lambda cand: state.load_ok_multi(member_loads(cand)),
+            )
+            if cand is None:
+                result.unplaced.extend(m.cargo for m in group.members)
+                continue
+            for m, (_, sup) in zip(group.members, member_loads(cand), strict=True):
+                mc = Candidate(
+                    cand.x + m.dx, cand.y + m.dy, cand.z, m.rotated, m.length, m.width, sup
+                )
+                result.placements.append(state.place(m.cargo, mc))
+            anchor = Placement.of(c, cand.x, cand.y, cand.z)
+        else:
+            cand = state.best_candidate(c, np.array(list(points)), key)
+            if cand is None:
+                result.unplaced.append(c)
+                continue
+            anchor = state.place(c, cand)
+            result.placements.append(anchor)
+
+        points.pop((cand.x, cand.y, cand.z), None)
+        for q in _new_extreme_points(state, anchor):
+            points.setdefault(tuple(round(v, 6) for v in q), None)
+
+
 def pack_extreme_points(
     vehicle: Vehicle,
     cargos: Sequence[Cargo],
     *,
     support_ratio: float = 0.8,
     order: str | None = "lifo",
+    soft_strategy: str = "individual",
 ) -> PackResult:
     """LIFO-aware Extreme Points heuristic for one vehicle.
 
@@ -165,25 +226,37 @@ def pack_extreme_points(
          so each stop forms a slab and the door side stays free for earlier stops,
       3. z – prefer low positions (stability, lower centre of gravity),
       4. y – left to right, for determinism.
+
+    soft_strategy: "individual" (A), "zone" (B) or "virtual" (C), see `packing.soft`.
     """
+    if soft_strategy not in SOFT_STRATEGIES:
+        raise ValueError(f"unknown soft_strategy {soft_strategy!r}; choose from {SOFT_STRATEGIES}")
     seq = lifo_order(cargos) if order == "lifo" else list(cargos)
     state = VehicleState(vehicle, len(seq), support_ratio)
     result = PackResult(state=state)
     points: dict[tuple[float, float, float], None] = {(0.0, 0.0, 0.0): None}
 
-    for c in seq:
+    softs = [c for c in seq if c.kind is CargoKind.SOFT]
+    rigid = [c for c in seq if c.kind is not CargoKind.SOFT]
 
-        def key(pts: np.ndarray, size, c: Cargo = c) -> np.ndarray:
-            blocks = _blocking_counts(state, pts, size, c.stop)
-            return np.column_stack([blocks, pts[:, 0] + size[0], pts[:, 2], pts[:, 1]])
-
-        cand = state.best_candidate(c, np.array(list(points)), key)
-        if cand is None:
-            result.unplaced.append(c)
-            continue
-        p = state.place(c, cand)
-        result.placements.append(p)
-        points.pop((cand.x, cand.y, cand.z), None)
-        for q in _new_extreme_points(state, p):
-            points.setdefault(tuple(round(v, 6) for v in q), None)
+    if soft_strategy == "individual" or not softs:
+        _ep_fill(state, seq, points, result)
+    elif soft_strategy == "zone":
+        # Phase 1: rigid boxes may only use the lower part of the vehicle ...
+        fitting = [c.height for c in softs if c.height <= vehicle.height]
+        h_zone = min(max(fitting, default=0.0), vehicle.height / 2)
+        state.dims[2] = vehicle.height - h_zone
+        _ep_fill(state, rigid, points, result)
+        # ... phase 2: bags go into the reserved top layer (and anywhere else still free).
+        state.dims[2] = vehicle.height
+        retry = result.unplaced  # rigid boxes that did not fit below the zone
+        result.unplaced = []
+        _ep_fill(state, lifo_order(softs) if order == "lifo" else softs, points, result)
+        _ep_fill(state, retry, points, result)
+    else:  # virtual
+        groups = build_virtual_groups(softs, vehicle.width)
+        by_id = {g.cargo.id: g for g in groups}
+        virtual = [g.cargo for g in groups]
+        merged = lifo_order(rigid + virtual) if order == "lifo" else rigid + virtual
+        _ep_fill(state, [by_id.get(c.id, c) for c in merged], points, result)
     return result
