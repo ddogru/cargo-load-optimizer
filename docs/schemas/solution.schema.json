@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "LoadedVehicleSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "uid": {
+          "title": "Uid",
+          "type": "string"
+        },
+        "vehicle_id": {
+          "title": "Vehicle Id",
+          "type": "string"
+        },
+        "placements": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PlacementSchema"
+          },
+          "title": "Placements",
+          "type": "array"
+        }
+      },
+      "required": [
+        "uid",
+        "vehicle_id"
+      ],
+      "title": "LoadedVehicleSchema",
+      "type": "object"
+    },
+    "PlacementSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "cargo_id": {
+          "title": "Cargo Id",
+          "type": "string"
+        },
+        "x": {
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "z": {
+          "minimum": 0,
+          "title": "Z",
+          "type": "number"
+        },
+        "length": {
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "width": {
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        },
+        "rotated": {
+          "default": false,
+          "title": "Rotated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cargo_id",
+        "x",
+        "y",
+        "z",
+        "length",
+        "width",
+        "height"
+      ],
+      "title": "PlacementSchema",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "instance_name": {
+      "title": "Instance Name",
+      "type": "string"
+    },
+    "loads": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/LoadedVehicleSchema"
+      },
+      "title": "Loads",
+      "type": "array"
+    },
+    "unassigned": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Unassigned",
+      "type": "array"
+    },
+    "algorithm": {
+      "default": "",
+      "title": "Algorithm",
+      "type": "string"
+    },
+    "runtime_s": {
+      "default": 0.0,
+      "minimum": 0,
+      "title": "Runtime S",
+      "type": "number"
+    },
+    "meta": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Meta",
+      "type": "object"
+    }
+  },
+  "required": [
+    "instance_name"
+  ],
+  "title": "SolutionSchema",
+  "type": "object"
+}

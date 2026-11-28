@@ -19,7 +19,9 @@ classifiers = [
 ]
 # Runtime dependencies are added phase by phase, each with its reason
 # documented in README.md ("Dependencies").
-dependencies = []
+dependencies = [
+    "pydantic>=2.6",  # validated JSON input/output schemas (API-first), JSON Schema export
+]
 
 [project.optional-dependencies]
 dev = [

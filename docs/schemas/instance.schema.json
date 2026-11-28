@@ -1,0 +1,187 @@
+{
+  "$defs": {
+    "CargoKind": {
+      "enum": [
+        "box",
+        "soft"
+      ],
+      "title": "CargoKind",
+      "type": "string"
+    },
+    "CargoSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "length": {
+          "description": "cm",
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "width": {
+          "description": "cm",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "description": "cm",
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        },
+        "weight": {
+          "description": "kg",
+          "minimum": 0,
+          "title": "Weight",
+          "type": "number"
+        },
+        "stop": {
+          "description": "delivery stop, 1 = first",
+          "minimum": 1,
+          "title": "Stop",
+          "type": "integer"
+        },
+        "fragile": {
+          "default": false,
+          "title": "Fragile",
+          "type": "boolean"
+        },
+        "max_load_on_top": {
+          "default": 1000000000.0,
+          "description": "kg",
+          "minimum": 0,
+          "title": "Max Load On Top",
+          "type": "number"
+        },
+        "can_rotate": {
+          "default": true,
+          "title": "Can Rotate",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/CargoKind",
+          "default": "box"
+        }
+      },
+      "required": [
+        "id",
+        "length",
+        "width",
+        "height",
+        "weight",
+        "stop"
+      ],
+      "title": "CargoSchema",
+      "type": "object"
+    },
+    "VehicleSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "length": {
+          "description": "inner length, cm",
+          "exclusiveMinimum": 0,
+          "title": "Length",
+          "type": "number"
+        },
+        "width": {
+          "description": "inner width, cm",
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "number"
+        },
+        "height": {
+          "description": "inner height, cm",
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "number"
+        },
+        "max_payload": {
+          "description": "kg",
+          "exclusiveMinimum": 0,
+          "title": "Max Payload",
+          "type": "number"
+        },
+        "cost": {
+          "description": "trip cost, TL",
+          "minimum": 0,
+          "title": "Cost",
+          "type": "number"
+        },
+        "available": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "null = unlimited",
+          "title": "Available"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "length",
+        "width",
+        "height",
+        "max_payload",
+        "cost"
+      ],
+      "title": "VehicleSchema",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "num_stops": {
+      "minimum": 1,
+      "title": "Num Stops",
+      "type": "integer"
+    },
+    "cargos": {
+      "items": {
+        "$ref": "#/$defs/CargoSchema"
+      },
+      "title": "Cargos",
+      "type": "array"
+    },
+    "vehicles": {
+      "items": {
+        "$ref": "#/$defs/VehicleSchema"
+      },
+      "minItems": 1,
+      "title": "Vehicles",
+      "type": "array"
+    }
+  },
+  "required": [
+    "name",
+    "num_stops",
+    "cargos",
+    "vehicles"
+  ],
+  "title": "InstanceSchema",
+  "type": "object"
+}
