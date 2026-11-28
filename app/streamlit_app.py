@@ -106,7 +106,10 @@ def settings_from_sidebar() -> dict:
             300,
             60,
             10,
-            help="Budget of the metaheuristic. Large instances take ~0.3–1 s per evaluation.",
+            help=(
+                "Budget of the metaheuristic. One evaluation takes ~0.01 s (40 parcels) "
+                "to ~1.4 s (hard level)."
+            ),
         )
     soft = st.sidebar.selectbox(
         "Soft-parcel strategy",

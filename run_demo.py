@@ -29,7 +29,9 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=60, help="number of parcels (synthetic)")
     ap.add_argument("--stops", type=int, default=5, help="number of stops (synthetic)")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--vehicle", help="vehicle type id to use (default: largest)")
+    ap.add_argument(
+        "--vehicle", help="vehicle type id to use (default: choose the fleet automatically)"
+    )
     ap.add_argument(
         "--methods",
         nargs="+",

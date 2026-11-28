@@ -5,7 +5,7 @@ Two ways to choose the vehicles:
 - `vehicle_id=None` (default, Phase 3): minimum-cost fleet selection with a repack/upgrade
   feedback loop over all vehicle types (`cargo_loading.fleet`).
 - `vehicle_id="V1"`: the Phase 2 behaviour – vehicles of that ONE type are filled one
-  after another. Kept for backward compatibility and as the comparison baseline.
+  after another. Single-type mode, also used as a comparison baseline.
 """
 
 from __future__ import annotations
