@@ -46,3 +46,6 @@ first time a term appears.
 | **Reified constraint** | A constraint linked to a Boolean variable that is true exactly when the constraint holds (e.g. b ⇔ x_i + l_i ≤ x_j); lets a solver reason about "which side" of each other two boxes are. |
 | **Solver bound** | A value the solver has proven no solution can beat; when it equals the best solution found, that solution is proven optimal. |
 | **Tight instance** | An instance where the parcels take a large share of the vehicle volume, so packing quality decides how many vehicles are needed. |
+| **Benchmark (instance set)** | Published test problems that many studies solve, so methods can be compared on the same data (here Bischoff & Ratcliff 1995, from OR-Library). |
+| **Volume utilisation** | Loaded parcel volume ÷ vehicle (container) volume. |
+| **Difficulty level** | A recipe for generating instances of a certain size and tightness (easy / medium / hard). |

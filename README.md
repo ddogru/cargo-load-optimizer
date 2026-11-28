@@ -5,7 +5,7 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 5 of 9 — exact CP-SAT model and optimality gap).**
+> **Status: work in progress (Phase 6 of 9 — difficulty levels, literature benchmark).**
 > The systematic experiment (many instances, seeds, all methods) comes in Phase 7;
 > only a single demo run is shown below.
 
@@ -75,6 +75,16 @@ methods choose the right vehicle and lose only 3–6 % on centre of gravity. On 
 instances the greedy heuristic needed a second vehicle on 5 of 6 instances where one was
 provably enough; BRKGA / SA (100 evaluations) recovered the single vehicle on 3 / 2 of
 them. Details and the full table: [docs/RESULTS.md](docs/RESULTS.md).
+
+## Data
+
+Synthetic instances with three difficulty levels (easy / medium / hard – the hard level
+has 150–300 parcels filling ~92 % of a light truck's volume) and a loader for the
+Bischoff & Ratcliff (1995) container-loading benchmark (OR-Library thpack1–7, downloaded
+on demand). On the benchmark the Extreme Points heuristic reaches 73–80 % mean volume
+utilisation (first 10 problems of each set); on the synthetic data, soft parcels,
+load-on-top limits and the delivery order bring it down to ~30 %. See
+[docs/DATA.md](docs/DATA.md).
 
 ## Installation
 
@@ -149,7 +159,8 @@ src/cargo_loading/   core package (no UI code)
   validator.py       independent hard-constraint checker
   kpi.py             KPIs incl. rehandling and centre-of-gravity deviation
   objective.py       objective function (monetised / simple), TOML config
-  generator.py       seeded synthetic instance generator
+  generator.py       seeded synthetic generator + difficulty levels
+  benchmarks.py      Bischoff & Ratcliff (OR-Library thpack) loader
   packing/           single-vehicle heuristics: first-fit baseline, Extreme Points,
                      soft-parcel strategies
   fleet.py           minimum-cost fleet enumeration + feedback loop
@@ -160,6 +171,8 @@ src/cargo_loading/   core package (no UI code)
 run_demo.py          command-line demo
 scripts/             helper scripts (README example, optimality-gap experiment)
 results/             measured experiment outputs (CSV + Markdown tables)
+data/instances/      example instances (easy / medium / hard, seed 0)
+data/benchmarks/     benchmark notes; raw files are downloaded, not committed
 configs/             objective parameters (default.toml)
 tests/               pytest suite
 docs/                problem definition, algorithms, results, glossary, JSON schemas
@@ -190,7 +203,8 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - Rehandling cost (20 TL per move) and the CoG penalty are **assumptions** set in
   `configs/default.toml`, not measured operator data.
 - Fleet values in the generator (panel van, light truck, truck) are **approximate examples**,
-  not data from a real operator.
+  not data from a real operator. All parcel data is synthetic or from a public benchmark;
+  see [docs/DATA.md](docs/DATA.md).
 
 ## Roadmap
 
@@ -200,7 +214,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - [x] Phase 3 — fleet selection with feedback loop; soft-parcel strategies B and C
 - [x] Phase 4 — metaheuristics (BRKGA, simulated annealing)
 - [x] Phase 5 — exact CP-SAT model and optimality gap
-- [ ] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
+- [x] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
 - [ ] Phase 7 — reproducible experiments, results tables and plots
 - [ ] Phase 8 — Plotly 3D view and Streamlit demo
 - [ ] Phase 9 — optional FastAPI `/optimize` endpoint, final documentation
