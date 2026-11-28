@@ -5,7 +5,7 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 7 of 9 — experiments done; demo app and API next).**
+> **Status: work in progress (Phase 8 of 9 — Streamlit demo app; optional API next).**
 
 ## Problem
 
@@ -91,6 +91,21 @@ utilisation (first 10 problems of each set); on the synthetic data, soft parcels
 load-on-top limits and the delivery order bring it down to ~30 %. See
 [docs/DATA.md](docs/DATA.md).
 
+## Demo app
+
+```bash
+pip install -e ".[app]"
+streamlit run app/streamlit_app.py
+```
+
+Generate an instance (difficulty level or custom parameters), pick an example file or
+upload your own JSON ([schema](docs/schemas/instance.schema.json)); choose the algorithm,
+soft-parcel strategy, support ratio and the objective's TL parameters; then inspect the
+validator verdict, KPIs, the objective breakdown, the fleet-selection and search logs,
+and the interactive 3D plan per vehicle. The plan can be downloaded as JSON.
+
+![Streamlit demo](docs/img/app_screenshot.jpg)
+
 ## Installation
 
 Requires Python 3.11+.
@@ -100,7 +115,7 @@ git clone https://github.com/ddogru/cargo-load-optimizer.git
 cd cargo-load-optimizer
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,viz,exact]"   # viz = Plotly 3D views, exact = OR-Tools CP-SAT
+pip install -e ".[dev,viz,exact,app]"   # viz = plots, exact = OR-Tools CP-SAT, app = Streamlit
 ```
 
 ## Usage (current)
@@ -180,6 +195,7 @@ src/cargo_loading/   core package (no UI code)
   solver.py          instance -> complete Solution
   viz.py             Plotly 3D load plan (optional dependency)
 run_demo.py          command-line demo
+app/                 Streamlit demo app (UI only; calls the package)
 scripts/             helper scripts (README example, optimality-gap experiment)
 results/             measured experiment outputs (CSV + Markdown tables)
 configs/experiments.toml   experiment plan (seeds, budgets, parameter grids)
@@ -199,6 +215,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 |---|---|---|
 | pydantic | runtime | Validates JSON input/output at the system boundary with clear error messages and exports JSON Schema (API-first). Algorithms keep using plain dataclasses, so there is no validation overhead in inner loops. |
 | numpy | runtime | Vectorised feasibility checks: all candidate positions of a parcel are tested against all placed boxes in one array operation, which makes the heuristics fast enough to be called thousands of times by the metaheuristics. |
+| streamlit | optional `[app]` | Turns a Python script into an interactive web app with a few lines; keeps the demo separate from the core package. |
 | ortools | optional `[exact]` | Google's CP-SAT solver: free, strong on scheduling/packing-type models with Boolean disjunctions, and proves optimality on small instances. Optional because only the gap experiment needs it. |
 | matplotlib | optional `[viz]` | Static PNG result figures for the README and RESULTS.md (`scripts/make_figures.py`). |
 | plotly | optional `[viz]` | Interactive 3D load plans that open in any browser; optional so the core package stays light. |
@@ -229,7 +246,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - [x] Phase 5 — exact CP-SAT model and optimality gap
 - [x] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
 - [x] Phase 7 — reproducible experiments, results tables and plots
-- [ ] Phase 8 — Plotly 3D view and Streamlit demo
+- [x] Phase 8 — Plotly 3D view and Streamlit demo
 - [ ] Phase 9 — optional FastAPI `/optimize` endpoint, final documentation
 
 **Future work (out of scope):** route generation, time windows, axle-load limits,
