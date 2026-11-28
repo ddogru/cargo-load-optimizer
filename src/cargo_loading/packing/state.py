@@ -63,15 +63,20 @@ class VehicleState:
         return opts
 
     def feasible_mask(
-        self, points: np.ndarray, size: tuple[float, float, float]
+        self,
+        points: np.ndarray,
+        size: tuple[float, float, float],
+        support_ratio: float | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Vectorised geometric check of one box size at many points.
 
         Returns (mask of feasible points, contact-area matrix E×n). Checks bounds, overlap,
         support ratio and "nothing on soft parcels"; payload and load on top are checked
         separately because they do not depend on the position (payload) or need a graph
-        walk (load on top).
+        walk (load on top). `support_ratio` overrides the vehicle-wide value for this check
+        (used for grouped soft parcels, which need a fully supported base).
         """
+        ratio = self.support_ratio if support_ratio is None else support_ratio
         sz = np.asarray(size, dtype=float)
         lo = points
         hi = points + sz
@@ -95,7 +100,7 @@ class VehicleState:
 
         on_floor = lo[:, 2] <= TOL
         base = sz[0] * sz[1]
-        supported = area.sum(axis=1) >= self.support_ratio * base - TOL
+        supported = area.sum(axis=1) >= ratio * base - TOL
         mask &= on_floor | supported
         on_soft = (area[:, self.soft[:n]] > 0).any(axis=1)
         mask &= ~on_soft
@@ -116,15 +121,18 @@ class VehicleState:
         contact area and passed further down the same way. We only propagate the *extra*
         weight (the model is linear), walking from high boxes to low ones.
         """
-        if not supporters:
-            return True
-        total = sum(a for _, a in supporters)
+        return self.load_ok_multi([(cargo.weight, supporters)])
+
+    def load_ok_multi(self, items: list[tuple[float, list[tuple[int, float]]]]) -> bool:
+        """`load_ok` for several new parcels at once: [(weight, supporters), ...]."""
         extra: dict[int, float] = {}
         heap: list[tuple[float, int]] = []
-        for j, a in supporters:
-            if j not in extra:
-                heapq.heappush(heap, (-self.lo[j, 2], j))
-            extra[j] = extra.get(j, 0.0) + cargo.weight * a / total
+        for weight, supporters in items:
+            total = sum(a for _, a in supporters)
+            for j, a in supporters:
+                if j not in extra:
+                    heapq.heappush(heap, (-self.lo[j, 2], j))
+                extra[j] = extra.get(j, 0.0) + weight * a / total
         while heap:
             _, j = heapq.heappop(heap)
             d = extra.pop(j)
@@ -135,6 +143,14 @@ class VehicleState:
                     heapq.heappush(heap, (-self.lo[k, 2], k))
                 extra[k] = extra.get(k, 0.0) + d * frac
         return True
+
+    def contacts(self, point: tuple[float, float, float], size) -> list[tuple[int, float]]:
+        """Placed boxes a box of `size` at `point` would stand on, with contact areas."""
+        _, area = self.feasible_mask(np.array([point], dtype=float), size, support_ratio=0.0)
+        if area.shape[1] == 0:
+            return []
+        row = area[0]
+        return [(int(j), float(row[j])) for j in np.flatnonzero(row > 0)]
 
     def payload_ok(self, cargo: Cargo) -> bool:
         return self.weight + cargo.weight <= self.vehicle.max_payload + TOL
@@ -178,19 +194,30 @@ class VehicleState:
 
     # ---------------------------------------------------------------- helpers
 
-    def best_candidate(self, cargo: Cargo, points: np.ndarray, key_fn) -> Candidate | None:
+    def best_candidate(
+        self,
+        cargo: Cargo,
+        points: np.ndarray,
+        key_fn,
+        *,
+        support_ratio: float | None = None,
+        load_check=None,
+    ) -> Candidate | None:
         """Feasible candidate with the lexicographically smallest key; None if none fits.
 
         `key_fn(points, size) -> array (m, k)` scores many points at once (vectorised).
         Candidates are sorted by key first and checked for load on top only in that order,
         so the expensive graph walk runs for as few positions as possible.
+        `load_check(candidate) -> bool` replaces the default load-on-top check (used when
+        one "cargo" is really a group of parcels whose weights must be pushed down
+        individually).
         """
         if not self.payload_ok(cargo) or len(points) == 0:
             return None
         rows = []  # (keys, point index, rotated, length, width, area matrix)
         for rotated, length, width in self.orientations(cargo):
             size = (length, width, cargo.height)
-            mask, area = self.feasible_mask(points, size)
+            mask, area = self.feasible_mask(points, size, support_ratio)
             idx = np.flatnonzero(mask)
             if len(idx):
                 rows.append(
@@ -214,7 +241,9 @@ class VehicleState:
             e = idx[local[o]]
             row = area[e] if area.shape[1] else np.zeros(0)
             sup = [(int(j), float(row[j])) for j in np.flatnonzero(row > 0)]
-            if self.load_ok(cargo, sup):
-                x, y, z = (float(v) for v in points[e])
-                return Candidate(x, y, z, rotated, length, width, sup)
+            x, y, z = (float(v) for v in points[e])
+            cand = Candidate(x, y, z, rotated, length, width, sup)
+            ok = load_check(cand) if load_check is not None else self.load_ok(cargo, sup)
+            if ok:
+                return cand
         return None
