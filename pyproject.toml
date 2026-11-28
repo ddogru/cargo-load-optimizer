@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cargo-load-optimizer"
-version = "0.1.0"
+version = "1.0.0"
 description = "Vehicle assignment and LIFO-aware 3D load planning for a fixed delivery route (route-fixed 3L-CVRP subproblem)."
 readme = "README.md"
 requires-python = ">=3.11"  # tomllib (stdlib TOML reader) is used for config files
-license = { text = "MIT" }
+license = { file = "LICENSE" }
 authors = [{ name = "ddogru" }]
 keywords = ["operations-research", "3d-bin-packing", "vehicle-loading", "lifo", "metaheuristics"]
 classifiers = [
@@ -25,6 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+api = [
+    "fastapi>=0.110",  # HTTP API (/optimize) with request/response validation from pydantic
+    "uvicorn>=0.29",   # ASGI server to run the API
+]
 app = [
     "streamlit>=1.35",  # interactive demo app (app/streamlit_app.py); UI only, core stays UI-free
     "plotly>=5.20",
@@ -39,6 +43,7 @@ viz = [
 dev = [
     "pytest>=8.0",  # test runner
     "ruff>=0.6",    # linter + formatter (replaces flake8/isort/black in one tool)
+    "httpx>=0.27",  # required by FastAPI's TestClient in the API tests
 ]
 
 [tool.hatch.build.targets.wheel]
