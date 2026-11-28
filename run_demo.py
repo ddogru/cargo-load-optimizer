@@ -4,6 +4,7 @@ Examples
 --------
     python run_demo.py                              # 60 parcels, 5 stops, seed 42
     python run_demo.py --n 150 --vehicle V1         # force panel vans
+    python run_demo.py --n 150 --soft virtual       # soft-parcel strategy (C)
     python run_demo.py --instance my.json --html plan.html
 """
 
@@ -13,6 +14,7 @@ import argparse
 from pathlib import Path
 
 from cargo_loading import compute_kpis, evaluate, generate_instance, load_config, validate
+from cargo_loading.packing.soft import SOFT_STRATEGIES
 from cargo_loading.schemas import load_instance
 from cargo_loading.solver import METHODS, solve
 
@@ -26,6 +28,12 @@ def main() -> None:
     ap.add_argument("--vehicle", help="vehicle type id to use (default: largest)")
     ap.add_argument("--methods", nargs="+", default=list(METHODS), choices=METHODS)
     ap.add_argument("--support", type=float, default=0.8, help="minimum supported base share")
+    ap.add_argument(
+        "--soft",
+        default="individual",
+        choices=SOFT_STRATEGIES,
+        help="soft-parcel strategy for extreme_points",
+    )
     ap.add_argument("--html", type=Path, help="write a Plotly 3D view of the last method")
     ap.add_argument("--out", type=Path, help="write the last solution as JSON")
     args = ap.parse_args()
@@ -49,7 +57,14 @@ def main() -> None:
     print("-" * len(header))
     sol = None
     for m in args.methods:
-        sol = solve(inst, m, vehicle_id=args.vehicle, support_ratio=args.support, seed=args.seed)
+        sol = solve(
+            inst,
+            m,
+            vehicle_id=args.vehicle,
+            support_ratio=args.support,
+            seed=args.seed,
+            soft_strategy=args.soft,
+        )
         rep = validate(inst, sol, support_ratio=args.support, allow_unassigned=True)
         k = compute_kpis(inst, sol)
         z = evaluate(inst, k, cfg).total
@@ -61,6 +76,12 @@ def main() -> None:
         )
         if not rep.is_valid:
             print("   violations:", rep.summary())
+        for e in sol.meta.get("fleet_log", []):
+            print(
+                f"   fleet try {e['iteration']}: fill={e['fill']:.2f} {e['fleet']} "
+                f"cost={e['cost']:.0f} loaded={100 * e['loaded_share']:.0f}% "
+                f"{'OK' if e['success'] else 'retry'}"
+            )
 
     if sol is not None and args.out:
         sol.to_json(args.out)
