@@ -51,6 +51,9 @@ class Vehicle:
     height: float
     max_payload: float  # taşıyabileceği en fazla yük, kg
     cost: float  # sefer maliyeti (birim: TL, örnek değer)
+    # Bu tipten kaç araç var; None = sınırsız. Varsayılan değer eski JSON dosyalarının
+    # (bu alan yokken kaydedilmiş) aynen okunabilmesi için None'dır.
+    available: int | None = None
 
     @property
     def volume(self) -> float:
@@ -72,15 +75,29 @@ class Instance:
     def total_volume(self) -> float:
         return sum(c.volume for c in self.cargos)
 
+    def cargo_by_id(self) -> dict[str, Cargo]:
+        return {c.id: c for c in self.cargos}
+
+    def vehicle_by_id(self) -> dict[str, Vehicle]:
+        return {v.id: v for v in self.vehicles}
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Instance:
+        # "kind" eksikse kutu kabul edilir (eski/elle yazılmış dosyalarla uyum için).
+        cargos = [Cargo(**{**c, "kind": CargoKind(c.get("kind", "box"))}) for c in data["cargos"]]
+        vehicles = [Vehicle(**v) for v in data["vehicles"]]
+        return cls(data["name"], data["num_stops"], cargos, vehicles)
+
     def to_json(self, path: str | Path) -> None:
         Path(path).write_text(
-            json.dumps(asdict(self), indent=2, ensure_ascii=False),
+            json.dumps(self.to_dict(), indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
 
     @classmethod
     def from_json(cls, path: str | Path) -> Instance:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        cargos = [Cargo(**{**c, "kind": CargoKind(c["kind"])}) for c in data["cargos"]]
-        vehicles = [Vehicle(**v) for v in data["vehicles"]]
-        return cls(data["name"], data["num_stops"], cargos, vehicles)
+        """Read an instance without validation (see `schemas.load_instance` for a checked load)."""
+        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))

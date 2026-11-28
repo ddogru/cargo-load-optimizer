@@ -8,6 +8,7 @@ gerçek veri geldiğinde buradaki sayılar güncellenebilir.
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 from .models import Cargo, CargoKind, Instance, Vehicle
 
@@ -74,5 +75,6 @@ def generate_instance(
         name=name or f"synthetic_n{n_cargos}_s{n_stops}_seed{seed}",
         num_stops=n_stops,
         cargos=cargos,
-        vehicles=list(DEFAULT_FLEET),
+        # Kopya: bir örnekteki aracı değiştirmek DEFAULT_FLEET'i ve diğer örnekleri etkilemesin.
+        vehicles=[replace(v) for v in DEFAULT_FLEET],
     )
