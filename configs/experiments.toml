@@ -1,0 +1,39 @@
+# Experiment plan for scripts/run_experiments.py (Phase 7).
+# Every run is seeded and metaheuristic budgets are counted in decoder calls, so the
+# numbers do not depend on the machine (only the measured times do).
+
+[run]
+workers = 6            # parallel processes; results do not depend on this
+
+[main]                 # E1: methods compared on the three difficulty levels
+methods = ["first_fit", "extreme_points", "brkga", "sa"]
+evals = 150            # decoder calls for brkga / sa
+easy_seeds = [0, 1, 2, 3, 4]
+medium_seeds = [0, 1, 2, 3, 4]
+hard_seeds = [0, 1, 2]
+
+[convergence]          # E2: best objective vs. number of evaluations
+level = "medium"
+seeds = [0, 1]
+methods = ["brkga", "sa"]
+evals = 300
+
+[sensitivity]          # E3: one parameter varied at a time, Extreme Points only
+level = "medium"
+seeds = [0, 1, 2, 3, 4]
+fragile_ratio = [0.0, 0.1, 0.2, 0.3, 0.4]
+soft_ratio = [0.0, 0.05, 0.1, 0.2, 0.3]
+support_ratio = [0.6, 0.7, 0.8, 0.9, 1.0]
+load_model = ["weight", "area"]
+
+[soft]                 # E4: soft-parcel strategies A / B / C
+level = "medium"
+seeds = [0, 1, 2, 3, 4]
+soft_ratio = [0.1, 0.2, 0.3]
+strategies = ["individual", "zone", "virtual"]
+
+[objective]            # E5: simple vs monetised objective inside BRKGA
+level = "medium"
+seeds = [0, 1, 2, 3, 4]
+modes = ["simple", "monetized"]
+evals = 100
