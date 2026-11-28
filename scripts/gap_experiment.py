@@ -77,6 +77,7 @@ def run(sizes: list[int], seeds: list[int], fill: float, evals: int, limit: floa
                     z = linear_objective(inst, sol)
                     row[f"{m}_z"] = round(z, 2)
                     row[f"{m}_vehicles"] = len(sol.loads)
+                    row[f"{m}_unassigned"] = len(sol.unassigned)
                     row[f"{m}_time_s"] = round(sol.runtime_s, 2)
                     row[f"{m}_gap"] = round(gap(z, ex.z_lin), 4) if ex.status == "OPTIMAL" else ""
                 rows.append(row)
@@ -89,8 +90,9 @@ def run(sizes: list[int], seeds: list[int], fill: float, evals: int, limit: floa
 
 def summary(rows: list[dict]) -> str:
     lines = [
-        "| family | instances (optimal) | method | mean gap | max gap | gap = 0 | mean time (s) |",
-        "|---|---|---|---|---|---|---|",
+        "| family | instances (optimal) | method | mean gap | max gap | gap = 0 "
+        "| complete 1-vehicle plans | mean time (s) |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for family in ("roomy", "tight"):
         fam = [r for r in rows if r["family"] == family]
@@ -99,7 +101,8 @@ def summary(rows: list[dict]) -> str:
             if m == "exact":
                 t = statistics.mean(r["exact_time_s"] for r in fam)
                 lines.append(
-                    f"| {family} | {len(fam)} ({len(opt)}) | CP-SAT | 0 | 0 | – | {t:.2f} |"
+                    f"| {family} | {len(fam)} ({len(opt)}) | CP-SAT | 0 | 0 | – "
+                    f"| {len(opt)}/{len(opt)} | {t:.2f} |"
                 )
                 continue
             gaps = [r[f"{m}_gap"] for r in opt]
@@ -107,9 +110,11 @@ def summary(rows: list[dict]) -> str:
                 continue
             t = statistics.mean(r[f"{m}_time_s"] for r in fam)
             zero = sum(1 for g in gaps if abs(g) < 1e-9)
+            # the optimum uses one vehicle and loads everything; how often did the method?
+            one = sum(1 for r in opt if r[f"{m}_vehicles"] == 1 and r[f"{m}_unassigned"] == 0)
             lines.append(
                 f"| {family} | {len(fam)} ({len(opt)}) | {m} | {statistics.mean(gaps):.1%} "
-                f"| {max(gaps):.1%} | {zero}/{len(gaps)} | {t:.2f} |"
+                f"| {max(gaps):.1%} | {zero}/{len(gaps)} | {one}/{len(opt)} | {t:.2f} |"
             )
     return "\n".join(lines)
 

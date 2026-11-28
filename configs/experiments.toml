@@ -32,6 +32,13 @@ seeds = [0, 1, 2, 3, 4]
 soft_ratio = [0.1, 0.2, 0.3]
 strategies = ["individual", "zone", "virtual"]
 
+[alpha]                # E3b: price of one rehandling (alpha, TL) seen by the search
+level = "medium"
+seeds = [0, 1, 2]
+method = "sa"
+evals = 100
+minutes_per_rehandling = [0.0, 1.0, 2.0, 5.0, 20.0]   # x 10 TL/min -> alpha 0..200 TL
+
 [objective]            # E5: simple vs monetised objective inside BRKGA
 level = "medium"
 seeds = [0, 1, 2, 3, 4]

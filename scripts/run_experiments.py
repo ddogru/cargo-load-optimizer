@@ -5,13 +5,14 @@ Experiments (parameters in configs/experiments.toml):
 * E1 main         – first_fit vs extreme_points vs brkga vs sa on easy / medium / hard
 * E2 convergence  – best objective after each evaluation (brkga, sa)
 * E3 sensitivity  – fragile share, soft share, support ratio, load model (Extreme Points)
+* E3b alpha       – price of one rehandling seen by the search (SA)
 * E4 soft         – soft-parcel strategies A / B / C at several soft shares
 * E5 objective    – BRKGA minimising the simple vs the monetised objective
 
 Every plan is checked with the independent validator; the row stores the verdict.
 Figures: scripts/make_figures.py. Usage:
 
-    python scripts/run_experiments.py                 # everything (~20-30 min, 6 workers)
+    python scripts/run_experiments.py                 # everything (~15 min, 6 workers)
     python scripts/run_experiments.py --only main soft
 """
 
@@ -105,6 +106,16 @@ def task_soft(level: str, seed: int, soft_ratio: float, strategy: str) -> list[d
     return [_row(inst, sol, level=level, seed=seed, soft_ratio=soft_ratio, strategy=strategy)]
 
 
+def task_alpha(level: str, seed: int, method: str, evals: int, minutes: float) -> list[dict]:
+    inst = generate_level(level, seed)
+    cfg = ObjectiveConfig(minutes_per_rehandling=minutes)
+    sol = solve(inst, method, seed=seed, max_evals=evals, objective=cfg)
+    z_alpha = evaluate(inst, compute_kpis(inst, sol), cfg).total  # Z under the alpha searched
+    return [
+        _row(inst, sol, level=level, seed=seed, method=method, alpha=cfg.alpha, z_alpha=z_alpha)
+    ]
+
+
 def task_objective(level: str, seed: int, mode: str, evals: int) -> list[dict]:
     inst = generate_level(level, seed)
     sol = solve(inst, "brkga", seed=seed, max_evals=evals, objective=ObjectiveConfig(mode=mode))
@@ -147,6 +158,13 @@ def plan(cfg: dict, only: set[str]) -> dict[str, list[tuple[Callable, tuple]]]:
             for st in c["strategies"]
             for s in c["seeds"]
         ]
+    if "alpha" in only:
+        c = cfg["alpha"]
+        tasks["alpha"] = [
+            (task_alpha, (c["level"], s, c["method"], c["evals"], m))
+            for m in c["minutes_per_rehandling"]
+            for s in c["seeds"]
+        ]
     if "objective" in only:
         c = cfg["objective"]
         tasks["objective"] = [
@@ -158,7 +176,7 @@ def plan(cfg: dict, only: set[str]) -> dict[str, list[tuple[Callable, tuple]]]:
 
 
 def main() -> None:
-    names = ["main", "convergence", "sensitivity", "soft", "objective"]
+    names = ["main", "convergence", "sensitivity", "alpha", "soft", "objective"]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--config", type=Path, default=ROOT / "configs" / "experiments.toml")
     ap.add_argument("--only", nargs="+", choices=names, default=names)
