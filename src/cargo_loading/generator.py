@@ -4,6 +4,7 @@ Aynı seed her zaman aynı veriyi üretir (tekrarlanabilirlik).
 Boyut/ağırlık aralıkları gerçekçi görünsün diye seçilmiş VARSAYIMLARDIR;
 gerçek veri geldiğinde buradaki sayılar güncellenebilir.
 """
+
 from __future__ import annotations
 
 import random
@@ -12,16 +13,16 @@ from .models import Cargo, CargoKind, Instance, Vehicle
 
 # (ad, seçilme olasılığı, (boy aralığı), (en), (yükseklik), (kg))
 SIZE_CLASSES = [
-    ("small",  0.55, (20, 40), (15, 30), (10, 25), (0.5, 5)),
+    ("small", 0.55, (20, 40), (15, 30), (10, 25), (0.5, 5)),
     ("medium", 0.35, (40, 70), (30, 50), (25, 45), (5, 20)),
-    ("large",  0.10, (70, 120), (50, 80), (40, 70), (20, 60)),
+    ("large", 0.10, (70, 120), (50, 80), (40, 70), (20, 60)),
 ]
 
 # Örnek filo (değerler yaklaşık/örnektir)
 DEFAULT_FLEET = [
     Vehicle("V1", "Panelvan", 300, 170, 170, 1000, 1500),
     Vehicle("V2", "Kamyonet", 420, 200, 200, 2000, 2400),
-    Vehicle("V3", "Kamyon",   600, 240, 240, 5000, 4200),
+    Vehicle("V3", "Kamyon", 600, 240, 240, 5000, 4200),
 ]
 
 
@@ -48,21 +49,26 @@ def generate_instance(
         is_fragile = (not is_soft) and rng.random() < fragile_ratio
 
         if is_soft:
-            kind, max_top = CargoKind.SOFT, 0.0      # üstüne bir şey konmaz
+            kind, max_top = CargoKind.SOFT, 0.0  # üstüne bir şey konmaz
         elif is_fragile:
             kind, max_top = CargoKind.BOX, round(rng.uniform(0, 5), 1)
         else:
             kind, max_top = CargoKind.BOX, round(weight * rng.uniform(1.5, 4), 1)
 
-        cargos.append(Cargo(
-            id=f"C{i + 1:03d}",
-            length=length, width=width, height=height, weight=weight,
-            stop=rng.randint(1, n_stops),
-            fragile=is_fragile,
-            max_load_on_top=max_top,
-            can_rotate=rng.random() > 0.2,           # %20'si döndürülemez
-            kind=kind,
-        ))
+        cargos.append(
+            Cargo(
+                id=f"C{i + 1:03d}",
+                length=length,
+                width=width,
+                height=height,
+                weight=weight,
+                stop=rng.randint(1, n_stops),
+                fragile=is_fragile,
+                max_load_on_top=max_top,
+                can_rotate=rng.random() > 0.2,  # %20'si döndürülemez
+                kind=kind,
+            )
+        )
 
     return Instance(
         name=name or f"synthetic_n{n_cargos}_s{n_stops}_seed{seed}",

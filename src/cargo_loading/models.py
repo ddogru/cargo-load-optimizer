@@ -9,30 +9,31 @@ Araç koordinat sistemi (önemli, tüm proje bu varsayıma dayanır):
 Teslimat sırası (stop) küçük olan kargo ÖNCE inecek, bu yüzden kapıya
 yakın (büyük x) olmalıdır. Bu, LIFO mantığının karşılığıdır.
 """
+
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, asdict
-from enum import Enum
+from dataclasses import asdict, dataclass, field
+from enum import StrEnum
 from pathlib import Path
 
 
-class CargoKind(str, Enum):
-    BOX = "box"    # sert kutu / koli
+class CargoKind(StrEnum):
+    BOX = "box"  # sert kutu / koli
     SOFT = "soft"  # poşet, torba: ezilebilir, hiçbir şeyin altına konmaz
 
 
 @dataclass
 class Cargo:
     id: str
-    length: float          # cm
-    width: float           # cm
-    height: float          # cm
-    weight: float          # kg
-    stop: int              # kaçıncı durakta inecek (1 = ilk durak)
+    length: float  # cm
+    width: float  # cm
+    height: float  # cm
+    weight: float  # kg
+    stop: int  # kaçıncı durakta inecek (1 = ilk durak)
     fragile: bool = False
-    max_load_on_top: float = 1e9   # üstüne konabilecek en fazla ağırlık (kg)
-    can_rotate: bool = True        # yatay düzlemde 90 derece döndürülebilir mi
+    max_load_on_top: float = 1e9  # üstüne konabilecek en fazla ağırlık (kg)
+    can_rotate: bool = True  # yatay düzlemde 90 derece döndürülebilir mi
     kind: CargoKind = CargoKind.BOX
 
     @property
@@ -45,11 +46,11 @@ class Cargo:
 class Vehicle:
     id: str
     name: str
-    length: float          # iç ölçü, cm
+    length: float  # iç ölçü, cm
     width: float
     height: float
-    max_payload: float     # taşıyabileceği en fazla yük, kg
-    cost: float            # sefer maliyeti (birim: TL, örnek değer)
+    max_payload: float  # taşıyabileceği en fazla yük, kg
+    cost: float  # sefer maliyeti (birim: TL, örnek değer)
 
     @property
     def volume(self) -> float:
@@ -59,6 +60,7 @@ class Vehicle:
 @dataclass
 class Instance:
     """Bir problem örneği: kargolar + kullanılabilecek araçlar."""
+
     name: str
     num_stops: int
     cargos: list[Cargo] = field(default_factory=list)
@@ -77,7 +79,7 @@ class Instance:
         )
 
     @classmethod
-    def from_json(cls, path: str | Path) -> "Instance":
+    def from_json(cls, path: str | Path) -> Instance:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         cargos = [Cargo(**{**c, "kind": CargoKind(c["kind"])}) for c in data["cargos"]]
         vehicles = [Vehicle(**v) for v in data["vehicles"]]

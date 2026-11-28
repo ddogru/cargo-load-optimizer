@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cargo-load-optimizer"
+version = "0.1.0"
+description = "Vehicle assignment and LIFO-aware 3D load planning for a fixed delivery route (route-fixed 3L-CVRP subproblem)."
+readme = "README.md"
+requires-python = ">=3.11"  # tomllib (stdlib TOML reader) is used for config files
+license = { text = "MIT" }
+authors = [{ name = "ddogru" }]
+keywords = ["operations-research", "3d-bin-packing", "vehicle-loading", "lifo", "metaheuristics"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+# Runtime dependencies are added phase by phase, each with its reason
+# documented in README.md ("Dependencies").
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",  # test runner
+    "ruff>=0.6",    # linter + formatter (replaces flake8/isort/black in one tool)
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cargo_loading"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle, F: pyflakes, I: import order, B: bugbear, UP: pyupgrade, SIM: simplifications
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
