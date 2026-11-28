@@ -28,7 +28,7 @@ class ObjectiveConfig:
     minutes_per_rehandling: float = 2.0
     labour_cost_per_minute: float = 10.0
     cog_penalty_ratio: float = 0.10
-    unassigned_penalty_ratio: float = 1.0
+    unassigned_penalty_ratio: float = 1.1  # > 1: leaving a parcel never ties with a trip
     # weights of the "simple" design
     w_cost: float = 1.0
     w_rehandling: float = 1.0

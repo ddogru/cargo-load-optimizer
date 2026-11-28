@@ -16,8 +16,9 @@ labour_cost_per_minute = 10.0
 cog_penalty_ratio = 0.10
 
 # gamma = unassigned_penalty_ratio * cost of the most expensive vehicle type (TL per parcel left behind)
-# 1.0 => leaving a parcel is never cheaper than sending one more vehicle.
-unassigned_penalty_ratio = 1.0
+# > 1.0 => leaving a parcel always costs more than sending one more vehicle of any type.
+# (With exactly 1.0 the two can tie, and a search may then leave a parcel behind.)
+unassigned_penalty_ratio = 1.1
 
 [objective.simple]
 w_cost = 1.0

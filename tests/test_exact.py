@@ -221,7 +221,7 @@ def test_bound_matches_objective(inst):
 
 def test_linear_objective_hand_computed():
     """Z_lin = cost + 20*P + beta*D1 (+ gamma per unassigned parcel) on a hand-made plan."""
-    # Vehicle V 200x100x100, cost 1000; V2 cost 2000 -> beta = 0.1*1000 = 100, gamma = 2000.
+    # Vehicle V 200x100x100, cost 1000; V2 cost 2000 -> beta = 0.1*1000 = 100, gamma = 2200.
     a = box("A", 100, 100, 50, weight=30, stop=1)
     b = box("B", 100, 100, 50, weight=10, stop=2)
     c = box("C", 10, 10, 10, weight=1)
@@ -234,7 +234,7 @@ def test_linear_objective_hand_computed():
     assert cog_l1(inst, lv) == pytest.approx(0.125)
     assert linear_objective(inst, sol) == pytest.approx(1000 + 20 + 100 * 0.125)
     sol_un = Solution("test", [lv], unassigned=["C"])
-    assert linear_objective(inst, sol_un) == pytest.approx(1032.5 + 2000)
+    assert linear_objective(inst, sol_un) == pytest.approx(1032.5 + 2200)
     assert ObjectiveConfig().alpha == 20
 
 

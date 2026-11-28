@@ -45,7 +45,7 @@ def test_default_config_values() -> None:
     assert c.minutes_per_rehandling == 2.0
     assert c.labour_cost_per_minute == 10.0
     assert c.cog_penalty_ratio == pytest.approx(0.10)
-    assert c.unassigned_penalty_ratio == 1.0
+    assert c.unassigned_penalty_ratio == 1.1
     assert (c.w_cost, c.w_rehandling, c.w_cog, c.w_unassigned) == (1.0, 1.0, 1.0, 1.0)
 
 
@@ -72,8 +72,8 @@ def test_beta_with_example_fleet_is_150() -> None:
 
 
 def test_gamma_is_ratio_of_most_expensive_vehicle_cost() -> None:
-    """gamma = 1.0 x cost of the most expensive vehicle type."""
-    assert ObjectiveConfig().gamma(fleet_instance()) == pytest.approx(3000.0)
+    """gamma = 1.1 x cost of the most expensive vehicle type (strictly above one trip)."""
+    assert ObjectiveConfig().gamma(fleet_instance()) == pytest.approx(3300.0)
     assert ObjectiveConfig(unassigned_penalty_ratio=2.0).gamma(fleet_instance()) == pytest.approx(
         6000.0
     )
@@ -83,14 +83,14 @@ def test_gamma_is_ratio_of_most_expensive_vehicle_cost() -> None:
 
 
 def test_monetized_total() -> None:
-    """Z = cost + alpha*R + beta*D + gamma*unassigned = 1000 + 60 + 20 + 3000."""
+    """Z = cost + alpha*R + beta*D + gamma*unassigned = 1000 + 60 + 20 + 3300."""
     b = evaluate(fleet_instance(), kpis(), ObjectiveConfig())
     assert isinstance(b, ObjectiveBreakdown)
     assert b.cost == pytest.approx(1000)
     assert b.rehandling == pytest.approx(60)
     assert b.cog == pytest.approx(20)
-    assert b.unassigned == pytest.approx(3000)
-    assert b.total == pytest.approx(4080)
+    assert b.unassigned == pytest.approx(3300)
+    assert b.total == pytest.approx(4380)
 
 
 def test_monetized_total_is_sum_of_terms() -> None:
@@ -178,7 +178,7 @@ def test_load_default_config_file() -> None:
     assert c.mode == "monetized"
     assert c.alpha == pytest.approx(20.0)
     assert c.cog_penalty_ratio == pytest.approx(0.10)
-    assert c.unassigned_penalty_ratio == pytest.approx(1.0)
+    assert c.unassigned_penalty_ratio == pytest.approx(1.1)
 
 
 def test_load_config_none_uses_default_file() -> None:

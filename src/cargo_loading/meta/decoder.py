@@ -19,8 +19,8 @@ The decoder runs the Extreme Points packer with that order on a **fixed list of
 vehicles** (largest first, each gets what the previous ones left) and returns the
 monetised objective Z. Vehicles that stay empty are not used and cost nothing, so a
 better order that frees a vehicle is rewarded automatically; parcels left over cost γ
-each, so incomplete plans are allowed during the search but never win against a
-complete one.
+each (γ > one trip of any vehicle by default), so incomplete plans are allowed during the
+search but lose against a complete one.
 
 Why random keys? Any key vector decodes to a valid plan (the packer enforces all hard
 constraints), so crossover and mutation never create infeasible offspring – no repair
