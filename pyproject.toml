@@ -25,6 +25,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+exact = [
+    "ortools>=9.10",  # CP-SAT solver for the exact model on small instances (optimality gap)
+]
 viz = [
     "plotly>=5.20",   # interactive 3D load plans (HTML), optional: the core does not need it
 ]
