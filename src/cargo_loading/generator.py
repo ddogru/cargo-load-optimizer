@@ -10,7 +10,7 @@ import random
 
 from .models import Cargo, CargoKind, Instance, Vehicle
 
-# (ad, ağırlık_olasılığı, (boy aralığı), (en), (yükseklik), (kg))
+# (ad, seçilme olasılığı, (boy aralığı), (en), (yükseklik), (kg))
 SIZE_CLASSES = [
     ("small",  0.55, (20, 40), (15, 30), (10, 25), (0.5, 5)),
     ("medium", 0.35, (40, 70), (30, 50), (25, 45), (5, 20)),
