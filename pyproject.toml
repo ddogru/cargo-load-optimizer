@@ -30,6 +30,7 @@ exact = [
 ]
 viz = [
     "plotly>=5.20",   # interactive 3D load plans (HTML), optional: the core does not need it
+    "matplotlib>=3.8",  # static PNG result figures (scripts/make_figures.py) for the README
 ]
 dev = [
     "pytest>=8.0",  # test runner
