@@ -5,9 +5,7 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 6 of 9 — difficulty levels, literature benchmark).**
-> The systematic experiment (many instances, seeds, all methods) comes in Phase 7;
-> only a single demo run is shown below.
+> **Status: work in progress (Phase 7 of 9 — experiments done; demo app and API next).**
 
 ## Problem
 
@@ -51,22 +49,29 @@ flowchart LR
     K --> O[Plan JSON / Plotly 3D / Streamlit / API]
 ```
 
-## Demo run (single instance, measured)
+## Results (measured)
 
-`python run_demo.py --n 150` – 150 synthetic parcels, 5 stops, seed 42, automatic fleet
-selection (panel van 1 500 TL, light truck 2 400 TL, truck 4 200 TL per trip):
+Monetised objective Z (trip cost + 20 TL per rehandling + CoG penalty), mean over seeds;
+all plans valid ([full results, figures and caveats](docs/RESULTS.md)):
 
-| method | valid | vehicles | rehandling | CoG D | Z (TL) | time |
-|---|---|---|---|---|---|---|
-| first_fit (random order) | yes | truck + van | 207 | 0.12 | 9 857 | 1.2 s |
-| extreme_points (LIFO-aware) | yes | truck + van | 0 | 0.14 | 5 721 | 1.5 s |
+| level (parcels) | first-fit baseline | Extreme Points (LIFO-aware) | BRKGA | SA |
+|---|---|---|---|---|
+| easy (34–60) | 3 606 | 2 082 | 1 692 | **1 514** |
+| medium (123–150) | 8 934 | 4 574 | 4 155 | **4 043** |
+| hard (217–241) | 18 480 | 11 116 | 9 727 | **9 609** |
 
-Both find the same fleet after three attempts of the feedback loop (light truck → truck →
-truck + van); the difference is rehandling at 20 TL each. One instance only – not a
-general claim; Phase 7 runs the systematic experiment. Interactive 3D views:
-[hand-made example](docs/img/example_plan.html) ·
-[this demo run](docs/img/demo_plan.html) (download and open in a browser; colour = stop,
-thick black outline = fragile, translucent dashed = soft).
+![Objective by method and level](docs/img/results/main_objective.png)
+
+- LIFO-aware placement cuts the baseline's objective by 40–49 %, mainly by avoiding
+  rehandling; the metaheuristics (150 evaluations) cut a further 9–27 %, by finding
+  cheaper fleets and fewer rehandlings, at the cost of seconds to minutes of runtime.
+- With unit weights, an optimiser left 19 parcels behind on average to save a vehicle;
+  the monetised objective prevents this ([E5](docs/RESULTS.md#e5--objective-design-simple-vs-monetised)).
+- Few seeds (3–5) per level: small differences between BRKGA and SA are within noise.
+
+Interactive 3D plans (download and open in a browser; colour = stop, thick black outline =
+fragile, translucent dashed = soft): [hand-made example](docs/img/example_plan.html) ·
+[demo run](docs/img/demo_plan.html).
 
 ## Optimality gap (small instances, measured)
 
@@ -142,6 +147,12 @@ python run_demo.py --n 150 --vehicle V1 --html plan.html
 python run_demo.py --n 60 --methods extreme_points brkga sa --evals 200
 ```
 
+Reproduce the experiments (see [docs/RESULTS.md](docs/RESULTS.md)):
+
+```bash
+python scripts/run_experiments.py && python scripts/make_figures.py
+```
+
 Run the checks:
 
 ```bash
@@ -171,6 +182,7 @@ src/cargo_loading/   core package (no UI code)
 run_demo.py          command-line demo
 scripts/             helper scripts (README example, optimality-gap experiment)
 results/             measured experiment outputs (CSV + Markdown tables)
+configs/experiments.toml   experiment plan (seeds, budgets, parameter grids)
 data/instances/      example instances (easy / medium / hard, seed 0)
 data/benchmarks/     benchmark notes; raw files are downloaded, not committed
 configs/             objective parameters (default.toml)
@@ -188,6 +200,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 | pydantic | runtime | Validates JSON input/output at the system boundary with clear error messages and exports JSON Schema (API-first). Algorithms keep using plain dataclasses, so there is no validation overhead in inner loops. |
 | numpy | runtime | Vectorised feasibility checks: all candidate positions of a parcel are tested against all placed boxes in one array operation, which makes the heuristics fast enough to be called thousands of times by the metaheuristics. |
 | ortools | optional `[exact]` | Google's CP-SAT solver: free, strong on scheduling/packing-type models with Boolean disjunctions, and proves optimality on small instances. Optional because only the gap experiment needs it. |
+| matplotlib | optional `[viz]` | Static PNG result figures for the README and RESULTS.md (`scripts/make_figures.py`). |
 | plotly | optional `[viz]` | Interactive 3D load plans that open in any browser; optional so the core package stays light. |
 | pytest | dev | De-facto standard Python test runner; simple fixtures (`tmp_path`). |
 | ruff | dev | One fast tool for linting, import sorting and formatting (replaces flake8 + isort + black). |
@@ -215,7 +228,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - [x] Phase 4 — metaheuristics (BRKGA, simulated annealing)
 - [x] Phase 5 — exact CP-SAT model and optimality gap
 - [x] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
-- [ ] Phase 7 — reproducible experiments, results tables and plots
+- [x] Phase 7 — reproducible experiments, results tables and plots
 - [ ] Phase 8 — Plotly 3D view and Streamlit demo
 - [ ] Phase 9 — optional FastAPI `/optimize` endpoint, final documentation
 
