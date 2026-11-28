@@ -1,8 +1,11 @@
 """High-level entry point: instance in, complete `Solution` out.
 
-Phase 2 version: all parcels go into vehicles of ONE type (by default the largest),
-opening a new vehicle whenever the current one is full. Proper minimum-cost fleet
-selection with a feedback loop replaces this in Phase 3; the function signature stays.
+Two ways to choose the vehicles:
+
+- `vehicle_id=None` (default, Phase 3): minimum-cost fleet selection with a repack/upgrade
+  feedback loop over all vehicle types (`cargo_loading.fleet`).
+- `vehicle_id="V1"`: the Phase 2 behaviour – vehicles of that ONE type are filled one
+  after another. Kept for backward compatibility and as the comparison baseline.
 """
 
 from __future__ import annotations
@@ -11,23 +14,15 @@ import random
 import time
 from collections.abc import Callable, Sequence
 
+from .fleet import fits_empty, select_fleet_and_pack
 from .models import Cargo, Instance, Vehicle
 from .packing import PackResult, pack_extreme_points, pack_first_fit
+from .packing.soft import SOFT_STRATEGIES
 from .solution import LoadedVehicle, Solution
 
 Packer = Callable[[Vehicle, Sequence[Cargo]], PackResult]
 
 METHODS = ("first_fit", "extreme_points")
-
-
-def _fits_empty(cargo: Cargo, vehicle: Vehicle) -> bool:
-    """Can the parcel fit alone in an empty vehicle (in some allowed orientation)?"""
-    if cargo.height > vehicle.height or cargo.weight > vehicle.max_payload:
-        return False
-    dims = [(cargo.length, cargo.width)]
-    if cargo.can_rotate:
-        dims.append((cargo.width, cargo.length))
-    return any(l_ <= vehicle.length and w_ <= vehicle.width for l_, w_ in dims)
 
 
 def pack_into_vehicles(
@@ -37,8 +32,8 @@ def pack_into_vehicles(
     packer: Packer,
 ) -> tuple[list[LoadedVehicle], list[str]]:
     """Fill vehicles of one type one after another until everything is loaded."""
-    remaining = [c for c in cargos if _fits_empty(c, vehicle)]
-    unassigned = [c.id for c in cargos if not _fits_empty(c, vehicle)]
+    remaining = [c for c in cargos if fits_empty(c, vehicle)]
+    unassigned = [c.id for c in cargos if not fits_empty(c, vehicle)]
     loads: list[LoadedVehicle] = []
     while remaining:
         if vehicle.available is not None and len(loads) >= vehicle.available:
@@ -59,20 +54,23 @@ def solve(
     vehicle_id: str | None = None,
     support_ratio: float = 0.8,
     seed: int = 0,
+    soft_strategy: str = "individual",
+    fill0: float = 1.0,
 ) -> Solution:
     """Solve an instance with one of `METHODS` and return a timed `Solution`.
 
     first_fit uses a random (seeded) parcel order – the "no intelligence" baseline;
-    extreme_points uses its LIFO-aware order.
+    extreme_points uses its LIFO-aware order. `soft_strategy` (one of `SOFT_STRATEGIES`)
+    is passed to extreme_points; first_fit always treats soft parcels individually.
+
+    `vehicle_id=None` runs the fleet selection loop starting from the assumed volume
+    utilisation `fill0`; its iteration log is stored in `meta["fleet_log"]`. A given
+    `vehicle_id` restricts the plan to that one type (Phase 2 behaviour).
     """
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; choose from {METHODS}")
-    vehicles = instance.vehicle_by_id()
-    vehicle = (
-        vehicles[vehicle_id]
-        if vehicle_id is not None
-        else max(instance.vehicles, key=lambda v: v.length * v.width * v.height)
-    )
+    if soft_strategy not in SOFT_STRATEGIES:
+        raise ValueError(f"unknown soft_strategy {soft_strategy!r}; choose from {SOFT_STRATEGIES}")
 
     t0 = time.perf_counter()
     cargos = list(instance.cargos)
@@ -84,14 +82,30 @@ def solve(
     else:
 
         def packer(v: Vehicle, cs: Sequence[Cargo]) -> PackResult:
-            return pack_extreme_points(v, cs, support_ratio=support_ratio)
+            return pack_extreme_points(
+                v, cs, support_ratio=support_ratio, soft_strategy=soft_strategy
+            )
 
-    loads, unassigned = pack_into_vehicles(instance, vehicle, cargos, packer)
+    meta: dict = {
+        "seed": seed,
+        "support_ratio": support_ratio,
+        "soft_strategy": soft_strategy if method == "extreme_points" else "individual",
+        "fill0": fill0,
+    }
+    if vehicle_id is not None:
+        vehicle = instance.vehicle_by_id()[vehicle_id]
+        loads, unassigned = pack_into_vehicles(instance, vehicle, cargos, packer)
+        meta["vehicle_type"] = vehicle.id
+    else:
+        res = select_fleet_and_pack(instance, packer, cargos=cargos, fill0=fill0)
+        loads, unassigned = res.loads, res.unassigned
+        meta["fleet"] = res.fleet
+        meta["fleet_log"] = res.log
     return Solution(
         instance_name=instance.name,
         loads=loads,
         unassigned=unassigned,
         algorithm=method,
         runtime_s=time.perf_counter() - t0,
-        meta={"seed": seed, "support_ratio": support_ratio, "vehicle_type": vehicle.id},
+        meta=meta,
     )
