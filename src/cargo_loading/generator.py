@@ -137,13 +137,20 @@ def _max_load_on_top(
     return round(base_cm2 * rng.uniform(0.01, 0.03), 1)
 
 
-def generate_level(level: str, seed: int = 0, *, load_model: str = "weight") -> Instance:
-    """Seeded instance of a difficulty level: "easy", "medium" or "hard"."""
+def generate_level(
+    level: str, seed: int = 0, *, load_model: str = "weight", **overrides: float
+) -> Instance:
+    """Seeded instance of a difficulty level: "easy", "medium" or "hard".
+
+    `overrides` replace fields of the level's `LevelSpec` (e.g. `soft_ratio=0.3`); used by
+    the sensitivity experiments. The random stream depends only on level, seed and load
+    model, so two variants of the same seed differ only where the override matters.
+    """
     if level not in LEVELS:
         raise ValueError(f"unknown level {level!r}; choose from {sorted(LEVELS)}")
     if load_model not in LOAD_MODELS:
         raise ValueError(f"unknown load_model {load_model!r}; choose from {LOAD_MODELS}")
-    spec = LEVELS[level]
+    spec = replace(LEVELS[level], **overrides) if overrides else LEVELS[level]
     rng = random.Random(f"{level}-{seed}-{load_model}")
     ref = next(v for v in DEFAULT_FLEET if v.id == spec.ref_vehicle)
     target = spec.volume_ratio * ref.volume
@@ -181,6 +188,7 @@ def generate_level(level: str, seed: int = 0, *, load_model: str = "weight") -> 
         volume += c.volume
 
     suffix = "" if load_model == "weight" else f"_{load_model}"
+    suffix += "".join(f"_{k}{v}" for k, v in sorted(overrides.items()))
     return Instance(
         name=f"{level}_seed{seed}{suffix}",
         num_stops=spec.n_stops,

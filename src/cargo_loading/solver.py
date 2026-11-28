@@ -16,6 +16,7 @@ from collections.abc import Callable, Sequence
 
 from .fleet import fits_empty, select_fleet_and_pack
 from .models import Cargo, Instance, Vehicle
+from .objective import ObjectiveConfig
 from .packing import PackResult, pack_extreme_points, pack_first_fit
 from .packing.soft import SOFT_STRATEGIES
 from .solution import LoadedVehicle, Solution
@@ -59,6 +60,7 @@ def solve(
     fill0: float = 1.0,
     max_evals: int = 300,
     time_limit: float | None = None,
+    objective: ObjectiveConfig | None = None,
 ) -> Solution:
     """Solve an instance with one of `METHODS` and return a timed `Solution`.
 
@@ -68,6 +70,8 @@ def solve(
 
     brkga / sa start from the extreme_points plan and improve it with at most `max_evals`
     decoder calls (optionally also stopped by `time_limit` seconds), see `meta.search`.
+    `objective` (brkga / sa only) is the objective the search minimises; default: the
+    monetised one.
 
     `vehicle_id=None` runs the fleet selection loop starting from the assumed volume
     utilisation `fill0`; its iteration log is stored in `meta["fleet_log"]`. A given
@@ -86,6 +90,7 @@ def solve(
             fill0=fill0,
             max_evals=max_evals,
             time_limit=time_limit,
+            objective=objective,
         )
     if soft_strategy not in SOFT_STRATEGIES:
         raise ValueError(f"unknown soft_strategy {soft_strategy!r}; choose from {SOFT_STRATEGIES}")
@@ -140,6 +145,7 @@ def _solve_meta(
     fill0: float,
     max_evals: int,
     time_limit: float | None,
+    objective: ObjectiveConfig | None = None,
 ) -> Solution:
     """Greedy start (extreme_points + fleet loop), then metaheuristic improvement."""
     from .meta.decoder import Decoded, Decoder
@@ -179,6 +185,7 @@ def _solve_meta(
         downsize_tries=0 if vehicle_id is not None else 2,
         support_ratio=support_ratio,
         soft_strategy=soft_strategy,
+        config=objective,
     )
     improved.algorithm = method
     improved.runtime_s = time.perf_counter() - t0
