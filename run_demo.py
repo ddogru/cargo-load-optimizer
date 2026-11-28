@@ -5,6 +5,7 @@ Examples
     python run_demo.py                              # 60 parcels, 5 stops, seed 42
     python run_demo.py --n 150 --vehicle V1         # force panel vans
     python run_demo.py --n 150 --soft virtual       # soft-parcel strategy (C)
+    python run_demo.py --level hard --seed 1       # difficulty level easy/medium/hard
     python run_demo.py --instance my.json --html plan.html
 """
 
@@ -14,6 +15,7 @@ import argparse
 from pathlib import Path
 
 from cargo_loading import compute_kpis, evaluate, generate_instance, load_config, validate
+from cargo_loading.generator import generate_level
 from cargo_loading.packing.soft import SOFT_STRATEGIES
 from cargo_loading.schemas import load_instance
 from cargo_loading.solver import METHODS, solve
@@ -22,6 +24,8 @@ from cargo_loading.solver import METHODS, solve
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--instance", type=Path, help="instance JSON (otherwise a synthetic one)")
+    ap.add_argument("--level", choices=["easy", "medium", "hard"], help="difficulty level")
+    ap.add_argument("--load-model", default="weight", choices=["weight", "area"])
     ap.add_argument("--n", type=int, default=60, help="number of parcels (synthetic)")
     ap.add_argument("--stops", type=int, default=5, help="number of stops (synthetic)")
     ap.add_argument("--seed", type=int, default=42)
@@ -45,11 +49,12 @@ def main() -> None:
     ap.add_argument("--out", type=Path, help="write the last solution as JSON")
     args = ap.parse_args()
 
-    inst = (
-        load_instance(args.instance)
-        if args.instance
-        else generate_instance(n_cargos=args.n, n_stops=args.stops, seed=args.seed)
-    )
+    if args.instance:
+        inst = load_instance(args.instance)
+    elif args.level:
+        inst = generate_level(args.level, args.seed, load_model=args.load_model)
+    else:
+        inst = generate_instance(n_cargos=args.n, n_stops=args.stops, seed=args.seed)
     print(
         f"Instance {inst.name}: {len(inst.cargos)} parcels, {inst.total_volume():.2f} m3, "
         f"{inst.total_weight():.0f} kg, {inst.num_stops} stops"
