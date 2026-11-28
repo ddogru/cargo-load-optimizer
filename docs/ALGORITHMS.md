@@ -11,8 +11,8 @@ Contents
 3. [Objective function](#3-objective-function) – implemented (Phase 1)
 4. [Baseline: first-fit placement](#4-baseline-first-fit-placement) – implemented (Phase 2)
 5. [LIFO-aware Extreme Points heuristic](#5-lifo-aware-extreme-points-heuristic) – implemented (Phase 2)
-6. Fleet selection and repack/upgrade feedback loop – Phase 3
-7. Soft-parcel strategies: (C) virtual enclosing box, (B) reserved zone – Phase 3
+6. [Fleet selection and repack/upgrade feedback loop](#6-fleet-selection-and-feedback-loop) – implemented (Phase 3)
+7. [Soft-parcel strategies](#7-soft-parcel-strategies) – implemented (Phase 3)
 8. Biased random-key genetic algorithm (BRKGA) – Phase 4
 9. Simulated annealing – Phase 4
 10. Exact CP-SAT model for small instances – Phase 5
@@ -195,5 +195,97 @@ worst case. Measured: 150 parcels ≈ 0.3 s, 250 parcels ≈ 2 s on a laptop (se
   KPI afterwards.
 - When the only feasible spot blocks an earlier-stop parcel, it is still taken (a
   rehandling costs 20 TL, a new vehicle 1500 TL or more).
-- In the Phase 2 solver all vehicles are of one type and are filled one after another,
-  so later stops end up in the first vehicle; fleet choice comes in Phase 3.
+- Vehicles are filled one after another, so each vehicle receives a contiguous range of
+  stops (the first vehicle the last stops); fleet choice is §6.
+
+## 6. Fleet selection and feedback loop
+
+`cargo_loading.fleet.select_fleet_and_pack`; used by `solve(instance)` when no
+`vehicle_id` is given.
+
+**Idea.** First decide *how many vehicles of which type* with a cheap capacity argument,
+then check the choice by actually packing, and learn from failures.
+
+**Steps.**
+1. *Demand:* total volume `V` and weight `W` of the parcels that fit at least one vehicle
+   type alone (others are reported unassigned).
+2. *Fleet enumeration* (`cheapest_fleets`): list every fleet (count per type, respecting
+   `available`) with `fill · volume ≥ V` and `payload ≥ W`, sorted by cost, then by
+   number of vehicles. `fill` is the volume utilisation we assume the packer can reach.
+   A small depth-first search is exact here: real fleets have a handful of types and
+   each type's count is bounded by what it alone would need.
+3. *Feasibility cut:* skip fleets in which some parcel fits no vehicle type (e.g. a long
+   parcel and vans only) – they cannot succeed whatever the packer does.
+4. Start with `fill = 1.0` (the pure lower bound), take the cheapest untried fleet, pack its
+   vehicles largest first with the placement heuristic.
+5. Everything loaded → done. Otherwise set `fill` to what was actually achieved
+   (`loaded volume / fleet volume`, at most `0.9 × fill` to guarantee progress) and go to 4.
+6. Stop after 15 attempts or when no fleet is left; return the attempt that loaded most.
+
+Every attempt is logged (`Solution.meta["fleet_log"]`); `run_demo.py` prints it, e.g.
+(150 parcels, seed 42):
+
+```
+fleet try 1: fill=1.00 {'V2': 1} cost=2400 loaded=50% retry
+fleet try 2: fill=0.33 {'V3': 1} cost=4200 loaded=95% retry
+fleet try 3: fill=0.29 {'V1': 1, 'V3': 1} cost=5700 loaded=100% OK
+```
+
+**Why.** Starting optimistic means the loop can never skip a cheaper fleet that would have
+worked; the measured fill makes the next guess realistic after one failure, so it
+converges in a few attempts (2.2 on average for Extreme Points over 30 generated
+instances with 60–150 parcels). On those 30 instances the selected fleet was never more
+expensive than "largest vehicle type only", and strictly cheaper on 28.
+
+**Alternatives considered.**
+- *Integer program* for the fleet: solves the same enumeration, but needs a solver for
+  ≤ ~6 integer variables and does not return the ranked list the loop needs.
+- *Greedy cheapest per m³:* not exact – two vans can be cheaper than one truck.
+- *Try each single type:* never considers mixed fleets.
+
+**Complexity.** Enumeration ≤ Π(bound_t + 1) nodes (a few thousand at most); each attempt
+costs one packing run, so the loop costs a few packing runs.
+
+**Limitations.**
+- Not guaranteed to be optimal: lowering `fill` removes fleets from the list, and a mixed
+  fleet that fails might have worked with another split of the parcels.
+- Volume utilisation is a coarse predictor. In the example above the 34.6 m³ truck
+  took only ~10.4 m³ (30 %): with the generator's `max_load_on_top` values, stacks rarely
+  get much higher than the van's 170 cm, so the truck's extra height is mostly unused.
+  Taller vehicles therefore look "emptier" than they are useful.
+
+## 7. Soft-parcel strategies
+
+`pack_extreme_points(..., soft_strategy=...)`, `solve(..., soft_strategy=...)`,
+module `cargo_loading.packing.soft`.
+
+Soft parcels (bags, sacks) may carry nothing, so wherever one lies, the space above it is
+lost. Three strategies:
+
+- **(A) individual** (default): a bag is a box with "nothing on top"; the loading order
+  puts bags after the rigid boxes of the same stop, so they tend to end on top.
+- **(B) reserved zone:** rigid boxes may only use the height `H − h_zone`
+  (`h_zone` = tallest bag, at most `H/2`); then bags are loaded into the free top layer;
+  rigid boxes that did not fit below the zone get a second chance in the full height.
+- **(C) virtual enclosing box:** bags of the same stop are put side by side in rows of at
+  most one third of the vehicle width; each row's bounding box is placed like one parcel
+  that needs a **fully** supported base (so every bag inside is fully supported), then
+  replaced by the real bags. The load of each bag is pushed down individually, so the
+  load-on-top rule stays exact.
+
+**Measured comparison** (8 seeds, 150 parcels, 30 % soft, 5 stops, fleet selection on,
+averages per instance; all 24 plans valid and complete):
+
+| strategy | trip cost (TL) | rehandling | objective Z (TL) | time (s) |
+|---|---|---|---|---|
+| (A) individual | 5 063 | 13.6 | 5 351 | 1.1 |
+| (B) reserved zone | 5 513 | 51.2 | 6 568 | 1.7 |
+| (C) virtual box | 5 925 | 11.2 | 6 167 | 0.9 |
+
+**Reading.** On this data the simple strategy (A) is cheapest. (B) wastes the reserved
+layer wherever stacks do not reach it and puts bags of later stops on top of earlier
+stops' boxes (more rehandling). (C) gives the fewest rehandlings, but its rows need a
+fully supported footprint and contain empty space, so it needs more vehicles. The
+row width of one third was picked in a quick check (fewer vans than full or half width).
+This is a small experiment on synthetic data; Phase 7 repeats it with more instances and
+soft ratios.

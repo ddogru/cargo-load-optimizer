@@ -32,3 +32,8 @@ first time a term appears.
 | **Projection (of an extreme point)** | Sliding a candidate corner backwards along an axis until it touches a box or a wall, so no gap is left behind it. |
 | **Merit function** | The score a constructive heuristic uses to choose among feasible positions. |
 | **Wall building** | Filling a container in layers across its full width and height before moving further towards the door. |
+| **Fleet (selection)** | Choosing how many vehicles of each type to send; here the cheapest combination that can actually be packed. |
+| **Lower bound** | A value the true optimum can never beat; e.g. total parcel volume ÷ vehicle volume is a lower bound on the number of vehicles. |
+| **Fill (factor)** | Assumed achievable share of a vehicle's volume that can be used; 1.0 means "as if parcels were liquid". |
+| **Feasibility cut** | A quick test that rules out options that can never work, before spending time on them. |
+| **Feedback loop** | Try a decision, measure what happened, adjust the next decision (here: fleet → pack → lower fill → next fleet). |

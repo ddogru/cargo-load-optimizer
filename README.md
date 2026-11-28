@@ -5,7 +5,7 @@
 Assigns parcels to vehicles and plans their 3D placement inside each vehicle for a
 **given delivery route**, so that parcels for the first stops sit near the rear door.
 
-> **Status: work in progress (Phase 2 of 9 — placement heuristics).**
+> **Status: work in progress (Phase 3 of 9 — fleet selection, soft-parcel strategies).**
 > The systematic experiment (many instances, seeds, all methods) comes in Phase 7;
 > only a single demo run is shown below.
 
@@ -34,11 +34,11 @@ See [docs/PROBLEM_DEFINITION.md](docs/PROBLEM_DEFINITION.md) for the full defini
 | Layer | Method |
 |---|---|
 | Validator | Independent checker for every hard constraint; all tests rely on it |
-| Placement | Baseline first-fit + LIFO-aware Extreme Points heuristic |
+| Placement | Baseline first-fit + LIFO-aware Extreme Points heuristic (implemented) |
 | Optimisation | Biased random-key genetic algorithm and simulated annealing over packing order/orientation |
 | Exact | OR-Tools CP-SAT model for small instances, to report the optimality gap |
-| Fleet | Minimum-cost vehicle set from volume/weight bounds, with a repack-and-upgrade feedback loop |
-| Soft parcels | (C) virtual enclosing box vs (B) reserved zone, compared experimentally |
+| Fleet | Minimum-cost vehicle set from volume/weight bounds, with a repack-and-upgrade feedback loop (implemented) |
+| Soft parcels | (A) individual vs (B) reserved zone vs (C) virtual enclosing box (implemented, first comparison in [ALGORITHMS.md §7](docs/ALGORITHMS.md#7-soft-parcel-strategies)) |
 
 ```mermaid
 flowchart LR
@@ -53,16 +53,17 @@ flowchart LR
 
 ## Demo run (single instance, measured)
 
-`python run_demo.py --n 150 --vehicle V1` – 150 synthetic parcels, 5 stops, seed 42,
-panel vans only:
+`python run_demo.py --n 150` – 150 synthetic parcels, 5 stops, seed 42, automatic fleet
+selection (panel van 1 500 TL, light truck 2 400 TL, truck 4 200 TL per trip):
 
-| method | valid | vehicles | volume util. | rehandling | CoG D | Z (TL) | time |
-|---|---|---|---|---|---|---|---|
-| first_fit (random order) | yes | 3 | 42.1 % | 209 | 0.06 | 8 689 | 0.19 s |
-| extreme_points (LIFO-aware) | yes | 3 | 42.1 % | 15 | 0.10 | 4 815 | 0.29 s |
+| method | valid | vehicles | rehandling | CoG D | Z (TL) | time |
+|---|---|---|---|---|---|---|
+| first_fit (random order) | yes | truck + van | 207 | 0.12 | 9 857 | 1.2 s |
+| extreme_points (LIFO-aware) | yes | truck + van | 0 | 0.14 | 5 721 | 1.5 s |
 
-One instance only – not a general claim. Volume utilisation is over all used vans
-(the last van is partly empty). Interactive 3D views:
+Both find the same fleet after three attempts of the feedback loop (light truck → truck →
+truck + van); the difference is rehandling at 20 TL each. One instance only – not a
+general claim; Phase 7 runs the systematic experiment. Interactive 3D views:
 [hand-made example](docs/img/example_plan.html) ·
 [this demo run](docs/img/demo_plan.html) (download and open in a browser; colour = stop,
 thick black outline = fragile, translucent dashed = soft).
@@ -139,8 +140,10 @@ src/cargo_loading/   core package (no UI code)
   kpi.py             KPIs incl. rehandling and centre-of-gravity deviation
   objective.py       objective function (monetised / simple), TOML config
   generator.py       seeded synthetic instance generator
-  packing/           single-vehicle heuristics: first-fit baseline, Extreme Points
-  solver.py          instance -> complete Solution (multi-vehicle wrapper)
+  packing/           single-vehicle heuristics: first-fit baseline, Extreme Points,
+                     soft-parcel strategies
+  fleet.py           minimum-cost fleet enumeration + feedback loop
+  solver.py          instance -> complete Solution
   viz.py             Plotly 3D load plan (optional dependency)
 run_demo.py          command-line demo
 scripts/             helper scripts (README example rendering)
@@ -180,7 +183,7 @@ Each dependency is added only when a phase needs it, with the reason recorded he
 - [x] Phase 0 — project skeleton: packaging, CI, tests, docs structure
 - [x] Phase 1 — data model, JSON schemas, validator, KPIs, objective config
 - [x] Phase 2 — placement: baseline first-fit + LIFO-aware Extreme Points
-- [ ] Phase 3 — fleet selection with feedback loop; soft-parcel strategies B and C
+- [x] Phase 3 — fleet selection with feedback loop; soft-parcel strategies B and C
 - [ ] Phase 4 — metaheuristics (BRKGA, simulated annealing)
 - [ ] Phase 5 — exact CP-SAT model and optimality gap
 - [ ] Phase 6 — difficulty levels and Bischoff & Ratcliff benchmark loader
