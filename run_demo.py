@@ -26,7 +26,14 @@ def main() -> None:
     ap.add_argument("--stops", type=int, default=5, help="number of stops (synthetic)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--vehicle", help="vehicle type id to use (default: largest)")
-    ap.add_argument("--methods", nargs="+", default=list(METHODS), choices=METHODS)
+    ap.add_argument(
+        "--methods",
+        nargs="+",
+        default=["first_fit", "extreme_points"],
+        choices=METHODS,
+        help="brkga / sa are slower (seconds to minutes)",
+    )
+    ap.add_argument("--evals", type=int, default=300, help="decoder calls for brkga / sa")
     ap.add_argument("--support", type=float, default=0.8, help="minimum supported base share")
     ap.add_argument(
         "--soft",
@@ -64,6 +71,7 @@ def main() -> None:
             support_ratio=args.support,
             seed=args.seed,
             soft_strategy=args.soft,
+            max_evals=args.evals,
         )
         rep = validate(inst, sol, support_ratio=args.support, allow_unassigned=True)
         k = compute_kpis(inst, sol)
@@ -76,6 +84,11 @@ def main() -> None:
         )
         if not rep.is_valid:
             print("   violations:", rep.summary())
+        for e in sol.meta.get("search_log", []):
+            print(
+                f"   search on {e['fleet']}: {e['evaluations']} evals, best Z={e['best_z']:.0f}"
+                f"{'' if e['complete'] else ' (incomplete)'}"
+            )
         for e in sol.meta.get("fleet_log", []):
             print(
                 f"   fleet try {e['iteration']}: fill={e['fill']:.2f} {e['fleet']} "
