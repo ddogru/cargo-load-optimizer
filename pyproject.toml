@@ -25,6 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+app = [
+    "streamlit>=1.35",  # interactive demo app (app/streamlit_app.py); UI only, core stays UI-free
+    "plotly>=5.20",
+]
 exact = [
     "ortools>=9.10",  # CP-SAT solver for the exact model on small instances (optimality gap)
 ]
