@@ -1,0 +1,26 @@
+# Glossary
+
+Short, plain definitions of the terms used in this project. Other documents link here the
+first time a term appears.
+
+| Term | Meaning |
+|---|---|
+| **3D bin packing (3D-BPP)** | Placing rectangular boxes into as few (or as cheap) containers as possible without overlap. |
+| **3L-CVRP** | Capacitated Vehicle Routing Problem with 3D Loading constraints: routing and loading solved together. This project solves only the loading part for a fixed route. |
+| **Heterogeneous fleet** | Vehicles of different sizes and costs are available (e.g. panel van, light truck, truck). |
+| **Hard constraint** | A rule that must never be broken; a plan that breaks one is invalid. |
+| **Soft constraint** | A rule that may be broken at a price; breaking it adds a penalty to the objective. |
+| **LIFO (last in, first out)** | The parcel loaded last is unloaded first. Here: parcels for earlier stops must be closest to the door. |
+| **Rehandling** | Moving another parcel out of the way in order to unload the current one. Counted as one rehandling per parcel that has to be moved. |
+| **Support ratio** | Share of a parcel's base area that rests on the floor or on parcels directly below it. This project requires at least 80 % by default. |
+| **CoG (centre of gravity)** | Weight-averaged centre of all parcels in a vehicle. A large deviation from the vehicle centre makes driving less stable. |
+| **Extreme Points (EP)** | Candidate corner positions created next to already placed boxes; a new box is tried only at these points instead of everywhere. |
+| **Heuristic** | A fast rule-of-thumb method that gives a good, but not guaranteed optimal, solution. |
+| **Metaheuristic** | A general search strategy (e.g. genetic algorithm, simulated annealing) that repeatedly calls a heuristic and steers it toward better solutions. |
+| **BRKGA** | Biased Random-Key Genetic Algorithm: each solution is a vector of random numbers that a decoder turns into a packing order and orientations. |
+| **Simulated annealing (SA)** | Local search that sometimes accepts worse solutions, less often as a "temperature" decreases, to escape local optima. |
+| **Exact method** | A method that proves optimality (here: a CP-SAT constraint programming model). Only practical for small instances. |
+| **CP-SAT** | Google OR-Tools' constraint-programming / SAT-based solver for integer models. |
+| **Optimality gap** | How far a solution is from the best possible: `(heuristic − optimal) / optimal`. |
+| **KPI** | Key performance indicator, e.g. volume utilisation, number of vehicles, cost, rehandling count. |
+| **Seed** | Starting number for the random generator; the same seed reproduces the same data and runs. |

@@ -1,5 +1,8 @@
 # Problem Tanımı (v0.1)
 
+> **Not:** Bu, ilk taslak (v0.1). Faz 1'de güncellenecek: destek kuralı (%80), rehandling ve
+> CoG'nin sayısal tanımı, yumuşak kargo stratejileri ve `can_rotate` ifadesinin düzeltilmesi.
+
 ## Amaç
 Önceden belirlenmiş bir teslimat rotası için, kargoları (1) uygun araca atamak ve
 (2) araç içinde teslimat sırasına, kargo özelliklerine ve güvenlik kurallarına
