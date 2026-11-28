@@ -37,13 +37,22 @@ def test_any_key_vector_decodes_to_a_valid_plan(seed: int) -> None:
     assert validate(dec.instance, d.solution, allow_unassigned=True).is_valid
 
 
-def test_order_keys_only_reorder_within_a_stop() -> None:
-    """Whatever the keys, parcels of later stops are offered to the packer first."""
+def test_mixing_gene_zero_keeps_strict_stop_order() -> None:
+    """With the stop-mixing gene at 0, later stops are always offered to the packer first."""
     dec = _decoder(30, 1)
     keys = np.random.default_rng(0).random(dec.size)
-    order = sorted(range(dec.n), key=lambda i: (-dec.cargos[i].stop, keys[i]))
-    stops = [dec.cargos[i].stop for i in order]
+    keys[-1] = 0.0
+    stops = [dec.cargos[i].stop for i in dec.order(keys)]
     assert stops == sorted(stops, reverse=True)
+
+
+def test_mixing_gene_one_can_interleave_stops() -> None:
+    """With the stop-mixing gene at 1, the order may leave the strict stop sequence."""
+    dec = _decoder(30, 1)
+    keys = np.random.default_rng(0).random(dec.size)
+    keys[-1] = 1.0
+    stops = [dec.cargos[i].stop for i in dec.order(keys)]
+    assert stops != sorted(stops, reverse=True)
 
 
 def test_brkga_never_worse_than_its_seed_and_respects_budget() -> None:

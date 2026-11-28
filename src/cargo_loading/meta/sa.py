@@ -31,10 +31,10 @@ import numpy as np
 
 from .decoder import Decoded, Decoder, heuristic_keys
 
-# Probabilities of the three neighbourhood moves (swap, reinsert, rotate).
+# Probabilities of the neighbourhood moves (swap, reinsert, rotate, mix).
 # Swap and reinsert change the loading order, which matters most for the greedy
 # packer; rotate is a cheaper, more local change.
-MOVE_PROBS: dict[str, float] = {"swap": 0.4, "reinsert": 0.3, "rotate": 0.3}
+MOVE_PROBS: dict[str, float] = {"swap": 0.35, "reinsert": 0.3, "rotate": 0.25, "mix": 0.1}
 
 
 @dataclass
@@ -69,7 +69,8 @@ class Neighbourhood:
     keys inside one stop matters. Precomputing the useful index sets avoids wasting
     decoder calls on moves that cannot change the plan:
 
-    * swap: only between two parcels of the same stop (a cross-stop swap changes nothing),
+    * swap: only between two parcels of the same stop (with the mixing gene at 0 a
+      cross-stop swap changes nothing),
     * rotate: only parcels that may rotate and are not square (otherwise both
       orientations are the same box footprint).
     """
@@ -92,6 +93,7 @@ class Neighbourhood:
             "swap": bool(self.swap_groups),
             "reinsert": self.n >= 2,  # with one parcel the order is fixed
             "rotate": self.rotatable.size > 0,
+            "mix": len(by_stop) >= 2,  # mixing stops needs at least two stops
         }
         names = [m for m, ok in moves.items() if ok]
         if not names:
@@ -119,6 +121,12 @@ class Neighbourhood:
         """Re-draw the orientation key of one rotatable, non-square parcel."""
         new = keys.copy()
         new[self.n + rng.choice(self.rotatable)] = rng.random()
+        return new
+
+    def mix(self, keys: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Re-draw the global stop-mixing gene (how far parcels may leave their stop)."""
+        new = keys.copy()
+        new[2 * self.n] = rng.random()
         return new
 
     def __call__(self, keys: np.ndarray, rng: np.random.Generator) -> np.ndarray:

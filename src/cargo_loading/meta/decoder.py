@@ -9,6 +9,11 @@ random keys in [0, 1), two per parcel.
 * **orientation key** `o_i`: `< 1/3` → let the Extreme Points merit choose the orientation,
   `< 2/3` → prefer unrotated, otherwise prefer rotated (falls back to the other
   orientation if the preferred one fits nowhere).
+* one global **stop-mixing key** `g` (the last gene): parcels are actually sorted by
+  `-stop + μ·k_i` with `μ = num_stops · g²`. With `g = 0` the order is strictly by stop
+  (pure LIFO structure); a larger `g` lets parcels move ahead of other stops. This gene
+  was added after the Phase 5 gap analysis: on tight instances every strictly
+  stop-ordered sequence failed to fit one vehicle, while mixed orders did.
 
 The decoder runs the Extreme Points packer with that order on a **fixed list of
 vehicles** (largest first, each gets what the previous ones left) and returns the
@@ -48,7 +53,7 @@ def heuristic_keys(cargos: Sequence[Cargo]) -> np.ndarray:
 
     n = len(cargos)
     rank = {c.id: r for r, c in enumerate(lifo_order(cargos))}
-    keys = np.zeros(2 * n)
+    keys = np.zeros(2 * n + 1)  # orientation keys 0 = free; mixing gene 0 = strict LIFO
     keys[:n] = [rank[c.id] / n for c in cargos]  # monotone in the heuristic order
     return keys
 
@@ -75,13 +80,22 @@ class Decoder:
 
     @property
     def size(self) -> int:
-        return 2 * self.n
+        return 2 * self.n + 1
+
+    def order(self, keys: np.ndarray) -> list[int]:
+        """Loading order (indices into `cargos`) encoded by the order and mixing genes."""
+        order_keys = keys[: self.n]
+        mix = self.instance.num_stops * float(keys[2 * self.n]) ** 2
+        return sorted(
+            range(self.n),
+            key=lambda i: (-self.cargos[i].stop + mix * order_keys[i], order_keys[i]),
+        )
 
     def decode(self, keys: np.ndarray) -> Decoded:
         self.evaluations += 1
         t0 = time.perf_counter()
-        order_keys, orient_keys = keys[: self.n], keys[self.n :]
-        idx = sorted(range(self.n), key=lambda i: (-self.cargos[i].stop, order_keys[i]))
+        orient_keys = keys[self.n : 2 * self.n]
+        idx = self.order(keys)
         remaining = [self.cargos[i] for i in idx]
         pref: dict[str, bool] = {}
         for i, c in enumerate(self.cargos):
